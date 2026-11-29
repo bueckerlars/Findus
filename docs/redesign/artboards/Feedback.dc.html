@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Findus Hinweise</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/10e7ac11ab3913b95c22a7c8b37bec41">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="fx" style="width: 1280px; height: 800px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr))">
+  <div class="stage" style="position: relative">
+    <div class="scrim" style="flex-direction: column; gap: 24px">
+      <div role="alertdialog" aria-modal="true" aria-labelledby="d1" aria-describedby="d1d" class="dlg" style="max-width: 440px">
+        <div class="dlg-h"><h2 id="d1" class="h3">Artikel löschen?</h2></div>
+        <div class="dlg-b"><p id="d1d" class="help" style="font-size: 15px; color: var(--ink-2)">„Akku-Bohrschrauber Makita DDF485“ wird mit Foto und 2 Dokumenten gelöscht. Das lässt sich nicht rückgängig machen.</p></div>
+        <div class="dlg-f"><button type="button" class="btn ghost">Abbrechen</button><button type="button" class="btn danger">Endgültig löschen</button></div>
+      </div>
+      <div role="alertdialog" aria-modal="true" aria-labelledby="d2" class="dlg" style="max-width: 440px">
+        <div class="dlg-h"><h2 id="d2" class="h3">Regal A kann nicht gelöscht werden</h2></div>
+        <div class="dlg-b"><p class="help" style="font-size: 15px; color: var(--ink-2)">Darin liegen noch 12 Artikel und 3 Orte. Verschiebe sie zuerst.</p></div>
+        <div class="dlg-f"><button type="button" class="btn ghost">Schließen</button><button type="button" class="btn">Inhalt verschieben</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div style="padding: 40px; display: flex; flex-direction: column; gap: 28px; overflow: hidden">
+    <section style="display: flex; flex-direction: column; gap: 10px" aria-label="Hinweise unten rechts">
+      <h2 class="h2">Hinweise</h2>
+      <div role="status" class="toast"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5L19 7"></path></svg>2 Artikel nach Regal C verschoben<button type="button">Rückgängig</button></div>
+      <div role="status" class="toast">Artikel gespeichert</div>
+      <div role="alert" class="toast" style="background: var(--danger-soft); color: var(--danger-text); box-shadow: none; border: 1px solid var(--danger)">Speichern fehlgeschlagen. Keine Verbindung zum Server.<button type="button" style="color: var(--danger-text)">Erneut</button></div>
+      <p class="help">Unten rechts, auf dem Handy über der Leiste. Verschwinden nach 5 s, Fehler bleiben stehen.</p>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 10px" aria-label="Laden">
+      <h2 class="h2">Laden</h2>
+      <div class="panel" aria-busy="true" aria-label="Wird geladen">
+        <div class="row"><span class="skel" style="width: 48px; height: 48px"></span><span style="flex: 1; display: flex; flex-direction: column; gap: 8px"><span class="skel" style="width: 60%; height: 12px"></span><span class="skel" style="width: 40%; height: 10px"></span></span></div>
+        <div class="row"><span class="skel" style="width: 48px; height: 48px"></span><span style="flex: 1; display: flex; flex-direction: column; gap: 8px"><span class="skel" style="width: 48%; height: 12px"></span><span class="skel" style="width: 32%; height: 10px"></span></span></div>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 10px" aria-label="Leere Suche">
+      <h2 class="h2">Keine Treffer</h2>
+      <div class="panel" style="padding: 28px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px">
+        <span style="font-size: 16px; font-weight: 600">Nichts gefunden für „bohrmaschiene“</span>
+        <span class="help">Meintest du <a href="Items.dc.html" style="color: var(--accent-text); font-weight: 600; text-decoration: underline">Bohrmaschine</a>? Filter Elektronik ist aktiv.</span>
+        <div style="display: flex; gap: 8px"><button type="button" class="btn sm">Filter entfernen</button><button type="button" class="btn sm">„bohrmaschiene“ anlegen</button></div>
+      </div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

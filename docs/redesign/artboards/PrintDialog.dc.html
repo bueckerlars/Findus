@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Findus Etikett drucken</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/10e7ac11ab3913b95c22a7c8b37bec41">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="fx stage" style="width: 1280px; height: 880px">
+  <div class="scrim" style="gap: 40px; align-items: flex-start; padding-top: 60px">
+
+    <div role="dialog" aria-modal="true" aria-labelledby="p1" class="dlg" style="max-width: 520px">
+      <div class="dlg-h"><h2 id="p1" class="h3">Etikett drucken</h2><button type="button" class="btn ghost icon" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+      <div class="dlg-b">
+        <div class="seg" role="group" aria-label="Ausgabe" style="align-self: flex-start"><button type="button" class="on" aria-pressed="true">Niimbot</button><button type="button">A4-Bogen (PDF)</button><button type="button">QR als Bild</button></div>
+        <div class="panel" style="padding: 18px; display: flex; flex-direction: column; gap: 12px; background: var(--surface-2)">
+          <span style="font-weight: 600">Kein Drucker verbunden</span>
+          <span class="help">Schalte den Drucker ein. Die Verbindung bleibt in diesem Browser gespeichert.</span>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap"><button type="button" class="btn pri">Per Bluetooth verbinden</button><button type="button" class="btn">Per USB verbinden</button></div>
+        </div>
+        <div class="note" style="background: var(--danger-soft); color: var(--danger-text)">Dieser Browser kann nicht mit dem Drucker sprechen. Nutze Chrome oder Edge über HTTPS. Erscheint nur, wenn das zutrifft.</div>
+      </div>
+      <div class="dlg-f"><button type="button" class="btn ghost">Abbrechen</button><button type="button" class="btn pri" disabled>Drucken</button></div>
+    </div>
+
+    <div role="dialog" aria-modal="true" aria-labelledby="p2" class="dlg" style="max-width: 520px">
+      <div class="dlg-h"><h2 id="p2" class="h3">3 Etiketten drucken</h2><button type="button" class="btn ghost icon" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+      <div class="dlg-b">
+        <div class="seg" role="group" aria-label="Ausgabe" style="align-self: flex-start"><button type="button" class="on" aria-pressed="true">Niimbot</button><button type="button">A4-Bogen (PDF)</button><button type="button">QR als Bild</button></div>
+        <div style="display: flex; align-items: center; gap: 10px">
+          <span style="width: 10px; height: 10px; border-radius: 50%; background: var(--accent)" aria-hidden="true"></span>
+          <span style="flex: 1; font-weight: 600">B1-H4528</span>
+          <span class="mut">Bluetooth</span>
+          <button type="button" class="btn ghost sm">Trennen</button>
+        </div>
+        <div style="display: flex; justify-content: center; padding: 20px; background: var(--sunken); border-radius: 8px">
+          <div role="img" aria-label="Vorschau: Lichterkette außen, item-0311" style="width: 250px; height: 150px; background: #fff; color: #17191C; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.2); display: flex; align-items: center; gap: 12px; padding: 12px">
+            <svg width="104" height="104" viewBox="0 0 21 21" aria-hidden="true" shape-rendering="crispEdges"><path fill="#17191C" d="M0 0h7v7H0zM14 0h7v7h-7zM0 14h7v7H0z"></path><path fill="#fff" d="M1 1h5v5H1zM15 1h5v5h-5zM1 15h5v5H1z"></path><path fill="#17191C" d="M2 2h3v3H2zM16 2h3v3h-3zM2 16h3v3H2zM9 1h2v2H9zM8 4h1v3H8zM10 6h3v2h-3zM1 8h3v1H1zM5 9h3v2H5zM13 9h3v1h-3zM17 8h3v3h-3zM9 11h3v2H9zM14 12h2v2h-2zM18 13h3v1h-3zM8 15h2v2H8zM11 16h3v1h-3zM16 15h2v3h-2zM9 19h3v2H9zM14 18h2v3h-2zM19 17h2v3h-2z"></path></svg>
+            <span style="display: flex; flex-direction: column; gap: 4px; min-width: 0"><span style="font-size: 14px; font-weight: 700; line-height: 1.2">Lichterkette außen, 20 m</span><span style="font: 500 11px 'JetBrains Mono', monospace">item-0311</span></span>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+          <div class="field"><label for="w">Breite (mm)</label><input id="w" class="inp" value="50"></div>
+          <div class="field"><label for="h">Höhe (mm)</label><input id="h" class="inp" value="30"></div>
+          <div class="field"><label for="d">Dichte</label><select id="d" class="inp"><option>3</option></select></div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; justify-content: space-between; font-size: 14px"><span style="font-weight: 600">Druckt …</span><span class="mut">2 von 3</span></div>
+          <div role="progressbar" aria-valuemin="0" aria-valuemax="3" aria-valuenow="2" aria-label="Druckfortschritt" style="height: 8px; border-radius: 4px; background: var(--sunken); overflow: hidden"><div style="width: 66%; height: 100%; background: var(--accent)"></div></div>
+        </div>
+      </div>
+      <div class="dlg-f"><button type="button" class="btn">Druck abbrechen</button></div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":880}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -20,6 +20,8 @@ type User struct {
 	UpdatedAt    time.Time
 	AvatarPath   *string
 	UITheme      string
+	// UINav is the sidebar / tab bar preference, see NormalizeUINav.
+	UINav string
 	// SessionVersion is part of every session token; raising it signs the user out everywhere.
 	SessionVersion int
 }

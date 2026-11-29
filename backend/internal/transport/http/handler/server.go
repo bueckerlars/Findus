@@ -62,9 +62,9 @@ func (s *Server) labelRows(canEditLabels bool, list []domain.Label, templateTitl
 	for _, lb := range list {
 		row := labelRow{LB: lb}
 		if canEditLabels {
-			row.ChipHref = "/labels/" + lb.ID + "/edit"
+			row.ChipHref = "/settings/labels?edit=" + lb.ID
 		} else {
-			row.ChipHref = "/search?q=" + url.QueryEscape(lb.Name)
+			row.ChipHref = "/items?q=" + url.QueryEscape(lb.Name)
 		}
 		if lb.DefaultTemplateType != nil {
 			tid := *lb.DefaultTemplateType
@@ -429,32 +429,49 @@ func (s *Server) ItemQR(w http.ResponseWriter, r *http.Request) {
 func (s *Server) CommandSearchGet(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	if q == "" {
-		_, _ = w.Write([]byte(`{"items":[]}`))
-		return
-	}
-	res, err := s.Items.Search(ctx, q, 12)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
-		return
-	}
 	type row struct {
 		ID           string `json:"id"`
 		Name         string `json:"name"`
 		LocationName string `json:"location_name"`
 	}
-	ids := make([]string, 0, len(res))
-	for _, it := range res {
-		ids = append(ids, it.LocationID)
+	type locRow struct {
+		ID        string `json:"id"`
+		Name      string `json:"name"`
+		Icon      string `json:"icon"`
+		Path      string `json:"path"`
+		ItemCount int    `json:"item_count"`
 	}
-	locNames := s.locationDisplayNamesForIDs(ctx, ids)
 	out := struct {
-		Items []row `json:"items"`
-	}{Items: make([]row, 0, len(res))}
-	for _, it := range res {
-		out.Items = append(out.Items, row{ID: it.ID, Name: it.Name, LocationName: locNames[it.LocationID]})
+		Items     []row    `json:"items"`
+		Locations []locRow `json:"locations"`
+	}{Items: []row{}, Locations: []locRow{}}
+	if q != "" {
+		res, err := s.Items.Search(ctx, q, 12)
+		if err != nil {
+			http.Error(w, "server error", http.StatusInternalServerError)
+			return
+		}
+		hits, err := s.Locs.SearchByName(ctx, q, 5)
+		if err != nil {
+			http.Error(w, "server error", http.StatusInternalServerError)
+			return
+		}
+		ids := make([]string, 0, len(res)+len(hits))
+		for _, it := range res {
+			ids = append(ids, it.LocationID)
+		}
+		for _, h := range hits {
+			ids = append(ids, h.ID)
+		}
+		locNames := s.locationDisplayNamesForIDs(ctx, ids)
+		for _, it := range res {
+			out.Items = append(out.Items, row{ID: it.ID, Name: it.Name, LocationName: locNames[it.LocationID]})
+		}
+		for _, h := range hits {
+			out.Locations = append(out.Locations, locRow{ID: h.ID, Name: h.Name, Icon: h.Icon, Path: locNames[h.ID], ItemCount: h.ItemCount})
+		}
 	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	_ = json.NewEncoder(w).Encode(out)
 }
 

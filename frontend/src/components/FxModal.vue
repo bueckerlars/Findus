@@ -1,13 +1,19 @@
 <script setup lang="ts">
 import { useId, watch, onUnmounted, nextTick, ref } from "vue";
 
+import FxIcon from "./FxIcon.vue";
+
+/** Dialog chrome per docs/redesign/artboards/SmallDialogs.dc.html (.scrim > .dlg > .dlg-h/.dlg-b/.dlg-f). */
 const props = withDefaults(
   defineProps<{
     modelValue: boolean;
     title: string;
+    /** Tailwind max-width override; the default is the design's 560px. */
     maxWidthClass?: string;
+    /** Show the close (X) button in the header. */
+    closable?: boolean;
   }>(),
-  { maxWidthClass: "max-w-lg" },
+  { maxWidthClass: "", closable: true },
 );
 
 const emit = defineEmits<{
@@ -162,35 +168,27 @@ onUnmounted(() => {
 
 <template>
   <Teleport to="body">
-    <div
-      v-if="modelValue"
-      class="fixed inset-0 z-[101] flex items-center justify-center p-4 sm:p-6"
-      role="presentation"
-    >
-      <div
-        class="absolute inset-0 bg-zinc-950/40 backdrop-blur-[2px]"
-        aria-hidden="true"
-        @pointerdown="onBackdropPointerDown"
-      />
+    <div v-if="modelValue" class="scrim z-[101] max-sm:!p-3" role="presentation" @pointerdown="onBackdropPointerDown">
       <div
         ref="panelRef"
         role="dialog"
         aria-modal="true"
         :aria-labelledby="titleId"
         tabindex="-1"
-        class="relative z-[1] flex max-h-[min(90dvh,44rem)] w-full flex-col rounded-2xl border border-zinc-200/90 bg-white shadow-xl ring-1 ring-zinc-950/[0.04] sm:max-h-[min(85vh,44rem)]"
+        class="dlg max-h-[min(90dvh,48rem)]"
         :class="maxWidthClass"
         @pointerdown.stop
       >
-        <div class="shrink-0 border-b border-zinc-100/90 px-5 pb-4 pt-5 sm:px-6 sm:pt-6">
-          <h2 :id="titleId" class="text-lg font-semibold tracking-tight text-zinc-900">
-            {{ title }}
-          </h2>
+        <div class="dlg-h">
+          <h2 :id="titleId" class="h3">{{ title }}</h2>
+          <button v-if="closable" type="button" class="btn ghost icon" :aria-label="$t('common.dismiss')" @click="close">
+            <FxIcon name="close" :stroke-width="2" />
+          </button>
         </div>
-        <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6">
+        <div class="dlg-b min-h-0 flex-1 overscroll-contain">
           <slot />
         </div>
-        <div v-if="$slots.footer" class="shrink-0 border-t border-zinc-100/90 px-5 py-4 sm:px-6">
+        <div v-if="$slots.footer" class="dlg-f">
           <slot name="footer" />
         </div>
       </div>

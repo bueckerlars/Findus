@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Findus kleine Dialoge</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/10e7ac11ab3913b95c22a7c8b37bec41">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0} .sw{width:32px;height:32px;border-radius:50%;border:0;cursor:pointer}</style>
+</helmet>
+<div class="fx" style="width: 1280px; height: 1300px; padding: 48px; background: var(--sunken); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; align-items: start">
+
+  <form role="dialog" aria-labelledby="a1" class="dlg" style="max-width: none">
+    <div class="dlg-h"><h2 id="a1" class="h3">Neuer Ort</h2><button type="button" class="btn ghost icon" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+    <div class="dlg-b">
+      <div class="field"><label for="ln">Name</label><input id="ln" class="inp focus" value="Kiste „Kabel“"></div>
+      <div class="field"><span class="flabel">Liegt in</span><button type="button" class="inp" style="display: flex; align-items: center; text-align: left; cursor: pointer"><span style="flex: 1">Arbeitszimmer › Regal</span><span class="mut">Ändern</span></button></div>
+      <div class="field"><label for="ld">Beschreibung</label><textarea id="ld" class="inp" placeholder="Optional, zum Beispiel wo genau" style="min-height: 72px"></textarea></div>
+    </div>
+    <div class="dlg-f"><button type="button" class="btn ghost">Abbrechen</button><button type="submit" class="btn pri">Anlegen</button></div>
+  </form>
+
+  <form role="dialog" aria-labelledby="a2" class="dlg" style="max-width: none">
+    <div class="dlg-h"><h2 id="a2" class="h3">Label bearbeiten</h2><button type="button" class="btn ghost icon" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+    <div class="dlg-b">
+      <div class="field"><label for="lb">Name</label><input id="lb" class="inp" value="Werkzeug"></div>
+      <div class="field"><span class="flabel">Farbe</span>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap">
+          <button type="button" class="sw" aria-label="Blau, ausgewählt" aria-pressed="true" style="background: #33537A; outline: 2px solid var(--ink); outline-offset: 3px"></button>
+          <button type="button" class="sw" aria-label="Braun" style="background: #7A4A2B"></button>
+          <button type="button" class="sw" aria-label="Oliv" style="background: #5E5420"></button>
+          <button type="button" class="sw" aria-label="Grün" style="background: #2D5E4C"></button>
+          <button type="button" class="sw" aria-label="Pflaume" style="background: #5B3F6B"></button>
+          <button type="button" class="sw" aria-label="Rot" style="background: #9C2F2F"></button>
+          <button type="button" class="sw" aria-label="Grau" style="background: #4A4A44"></button>
+        </div>
+      </div>
+      <div class="field"><label for="lt">Vorlage vorschlagen</label><select id="lt" class="inp"><option>Elektrowerkzeug</option><option>Keine</option></select><span class="mut" style="font-size: 13px">Wählst du das Label beim Anlegen, wird diese Vorlage gesetzt.</span></div>
+    </div>
+    <div class="dlg-f" style="justify-content: space-between"><button type="button" class="btn ghost" style="color: var(--danger-text)">Löschen</button><span style="display: flex; gap: 8px"><button type="button" class="btn ghost">Abbrechen</button><button type="submit" class="btn pri">Speichern</button></span></div>
+  </form>
+
+  <form role="dialog" aria-labelledby="a3" class="dlg" style="max-width: none">
+    <div class="dlg-h"><h2 id="a3" class="h3">Passwort ändern</h2><button type="button" class="btn ghost icon" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+    <div class="dlg-b">
+      <div class="field"><label for="pc">Aktuelles Passwort</label><input id="pc" class="inp" type="password" value="xxxxxxxxxx" autocomplete="current-password"></div>
+      <div class="field"><label for="pn">Neues Passwort</label><input id="pn" class="inp" type="password" value="xxxxxxxxxxxx" autocomplete="new-password"><span class="mut" style="font-size: 13px">Mindestens 10 Zeichen.</span></div>
+    </div>
+    <div class="dlg-f"><button type="button" class="btn ghost">Abbrechen</button><button type="submit" class="btn pri">Passwort ändern</button></div>
+  </form>
+
+  <form role="dialog" aria-labelledby="a4" class="dlg" style="max-width: none">
+    <div class="dlg-h"><h2 id="a4" class="h3">Person einladen</h2><button type="button" class="btn ghost icon" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+    <div class="dlg-b">
+      <div class="field"><label for="ig">Gruppe</label><select id="ig" class="inp"><option>Familie</option><option>Nur lesen</option><option>Admin</option></select></div>
+      <div class="field"><span class="flabel">Link gültig für</span><div class="seg" role="group" aria-label="Gültigkeit"><button type="button">1 Tag</button><button type="button" class="on" aria-pressed="true">2 Tage</button><button type="button">7 Tage</button></div></div>
+      <div class="field"><label for="il">Einladungslink</label>
+        <div style="display: flex; gap: 8px"><input id="il" class="inp mono" readonly value="https://findus.beispiel.de/register?invite=7Kp2…" style="font-size: 13px; background: var(--surface-2)"><button type="button" class="btn">Kopieren</button></div>
+        <span class="mut" style="font-size: 13px">Schick den Link selbst per Messenger oder Mail.</span></div>
+      <button type="button" class="btn ghost sm" style="align-self: flex-start">Stattdessen Konto direkt anlegen</button>
+    </div>
+    <div class="dlg-f"><button type="button" class="btn pri">Fertig</button></div>
+  </form>
+
+  <div role="dialog" aria-labelledby="a5" class="dlg" style="max-width: none">
+    <div class="dlg-h"><h2 id="a5" class="h3">Token erstellt</h2></div>
+    <div class="dlg-b">
+      <div class="note">Kopiere das Token jetzt. Es wird nur einmal angezeigt.</div>
+      <div class="field"><label for="tk">Token</label><div style="display: flex; gap: 8px"><input id="tk" class="inp mono" readonly value="fx_mcp_9f2c1e7a4b…" style="font-size: 13px; background: var(--surface-2)"><button type="button" class="btn">Kopieren</button></div></div>
+      <div class="field"><label for="cc">Für Claude Code</label><div style="display: flex; gap: 8px"><input id="cc" class="inp mono" readonly value="claude mcp add --transport http findus …" style="font-size: 13px; background: var(--surface-2)"><button type="button" class="btn">Kopieren</button></div></div>
+    </div>
+    <div class="dlg-f"><button type="button" class="btn pri">Ich habe es kopiert</button></div>
+  </div>
+
+  <form role="dialog" aria-labelledby="a6" class="dlg" style="max-width: none">
+    <div class="dlg-h"><h2 id="a6" class="h3">jana bearbeiten</h2><button type="button" class="btn ghost icon" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+    <div class="dlg-b">
+      <div class="field"><span class="flabel">Rolle</span><div class="seg" role="group" aria-label="Rolle"><button type="button" class="on" aria-pressed="true">Mitglied</button><button type="button">Admin</button></div></div>
+      <fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px"><legend class="flabel" style="margin-bottom: 8px">Gruppen</legend>
+        <label style="display: flex; gap: 10px; align-items: center"><input type="checkbox" class="cb" checked> Familie</label>
+        <label style="display: flex; gap: 10px; align-items: center"><input type="checkbox" class="cb"> Nur lesen</label>
+      </fieldset>
+      <div style="display: flex; align-items: center; gap: 12px"><span style="flex: 1"><span style="display: block; font-weight: 600">Konto aktiv</span><span class="mut">Inaktive Konten können sich nicht anmelden.</span></span><button type="button" class="tog" role="switch" aria-checked="true" aria-label="Konto aktiv"></button></div>
+    </div>
+    <div class="dlg-f" style="justify-content: space-between"><button type="button" class="btn ghost" style="color: var(--danger-text)">Konto löschen</button><span style="display: flex; gap: 8px"><button type="button" class="btn ghost">Abbrechen</button><button type="submit" class="btn pri">Speichern</button></span></div>
+  </form>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1300}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

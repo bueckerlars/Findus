@@ -1,216 +1,191 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { RouterLink } from "vue-router";
+import { RouterLink, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { api } from "../api";
-import type { User } from "../api";
-import { useCreateModals } from "../composables/useCreateModals";
 import { useSession } from "../session";
-import { PERM_ITEMS_WRITE, PERM_LABELS_WRITE, PERM_LOCATIONS_WRITE } from "../permissions";
-import { bcp47ForUiLocale, type SupportedLocale } from "../locale/constants";
-import ItemsViewToggle from "../components/ItemsViewToggle.vue";
-import ItemsViewModeToolbar from "../components/ItemsViewModeToolbar.vue";
-import FxSvg from "../components/FxSvg.vue";
-import ItemPhotoPlaceholder from "../components/ItemPhotoPlaceholder.vue";
-import FxSkeleton from "../components/primitives/FxSkeleton.vue";
-import FxSkeletonList from "../components/primitives/FxSkeletonList.vue";
-import FxPageHeader from "../components/primitives/FxPageHeader.vue";
-import FxEmptyState from "../components/primitives/FxEmptyState.vue";
-import FxButton from "../components/primitives/FxButton.vue";
-import ItemListRow from "../components/ItemListRow.vue";
-import ItemGalleryCard from "../components/ItemGalleryCard.vue";
-import LocationListRow from "../components/LocationListRow.vue";
-import { formatItemUpdatedAt } from "../utils/datetime";
+import { PERM_ITEMS_WRITE, PERM_LOCATIONS_WRITE } from "../permissions";
+import { useCreateModals } from "../composables/useCreateModals";
+import { openScan } from "../composables/useScan";
+import FxIcon from "../components/FxIcon.vue";
+import PlaceIcon from "../components/PlaceIcon.vue";
+import FxLogo from "../components/FxLogo.vue";
+import OnboardingPanel from "../components/OnboardingPanel.vue";
+import { colorClass } from "../utils/colorClass";
+import { pathText } from "../utils/locationTree";
+import { usernameInitial } from "../utils/initial";
 
-type Item = {
+type Recent = {
   ID: string;
   Name: string;
-  Description: string;
-  LocationID: string;
-  PhotoPath?: string | null;
-  CreatedAt: string;
-  UpdatedAt: string;
+  has_photo: boolean;
+  location_name: string;
+  location_path: { Name: string }[];
+  labels: { id: string; name: string; color: string }[];
 };
-
-type Label = { ID: string; Name: string; Color: string };
-
-type Location = {
-  ID: string;
-  Name: string;
-  Description: string;
-};
-
-type RecentRow = { item: Item; location_name: string; recently_added: boolean };
-type LocRow = { location: Location; sub_location_count: number; recently_added: boolean };
-
-const data = ref<{
-  user: User;
+type Home = {
   item_count: number;
   location_count: number;
-  label_count: number;
-  recent_items: RecentRow[];
-  home_locations: LocRow[];
-  all_labels: Label[];
-} | null>(null);
+  recent_items?: unknown[];
+  home_locations: { location: { ID: string; Name: string; Icon?: string }; sub_location_count: number; item_count: number }[] | null;
+  all_labels: { ID: string; Name: string; Color: string }[] | null;
+};
 
-const { isAdmin, can } = useSession();
-const { openCreateItem, openCreateLocation, openCreateLabel } = useCreateModals();
-const { locale } = useI18n();
+const { t } = useI18n();
+const router = useRouter();
+const { user, isAdmin, can } = useSession();
+const { openCreateItem, openCreateLocation } = useCreateModals();
+const canItem = computed(() => isAdmin.value || can(PERM_ITEMS_WRITE));
+const canLoc = computed(() => isAdmin.value || can(PERM_LOCATIONS_WRITE));
 
-const dateLocale = computed(() => bcp47ForUiLocale(locale.value as SupportedLocale));
-
-function fmtItemTime(iso: string): string {
-  return formatItemUpdatedAt(iso, dateLocale.value);
-}
+const home = ref<Home | null>(null);
+const recent = ref<Recent[]>([]);
+const loading = ref(true);
+const q = ref("");
 
 onMounted(async () => {
-  data.value = await api("/api/home");
+  const [h, r] = await Promise.allSettled([
+    api<Home>("/api/home"),
+    api<{ items: Recent[] }>("/api/items?sort=updated&order=desc&limit=6"),
+  ]);
+  if (h.status === "fulfilled") home.value = h.value;
+  if (r.status === "fulfilled") recent.value = r.value.items ?? [];
+  loading.value = false;
 });
+
+function search() {
+  void router.push({ path: "/items", query: q.value.trim() ? { q: q.value.trim() } : {} });
+}
+function placeMeta(p: { sub_location_count: number; item_count: number }) {
+  const parts = [];
+  if (p.sub_location_count) parts.push(p.sub_location_count === 1 ? t("home.subPlaceOne") : t("home.subPlaces", { n: p.sub_location_count }));
+  parts.push(t("locations.itemCount", { n: p.item_count }));
+  return parts.join(" · ");
+}
+const labels = computed(() => (home.value?.all_labels ?? []).slice(0, 8));
+const pathOf = (it: Recent) => pathText(it.location_path) || it.location_name;
+const initial = computed(() => usernameInitial(user.value?.username ?? ""));
 </script>
 
 <template>
-  <div v-if="!data" class="mx-auto max-w-5xl space-y-6" :aria-label="$t('common.loadingAria')" aria-busy="true">
-    <div class="space-y-2">
-      <FxSkeleton width="14rem" height="1.5rem" />
-      <FxSkeleton width="20rem" height="0.75rem" />
-    </div>
-    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
-      <div v-for="n in 3" :key="n" class="fx-card flex items-center gap-3 px-4 py-3">
-        <FxSkeleton shape="circle" width="2.5rem" height="2.5rem" />
-        <span class="flex flex-1 flex-col gap-1.5">
-          <FxSkeleton width="4rem" height="0.5rem" />
-          <FxSkeleton width="3rem" height="1.1rem" />
-        </span>
+  <OnboardingPanel v-if="home && home.location_count === 0" />
+  <div v-else class="wrap">
+    <h1 id="home-title" class="h1 max-sm:sr-only">{{ t("home.hello", { name: user?.username ?? "" }) }}</h1>
+    <section class="hero home-hero sm:hidden" aria-labelledby="home-title">
+      <div class="flex items-center gap-2.5">
+        <FxLogo :size="28" />
+        <span class="flex-1 text-lg font-bold">Findus</span>
+        <RouterLink to="/more" :aria-label="t('home.account')" class="av" style="width: 34px; height: 34px">{{ initial }}</RouterLink>
       </div>
-    </div>
-    <div class="fx-card overflow-hidden p-0">
-      <FxSkeletonList :rows="4" />
-    </div>
-  </div>
-  <div v-else class="mx-auto max-w-5xl space-y-6">
-    <FxPageHeader :title="$t('home.greeting', { name: data.user.username })" :subtitle="$t('home.tagline')" />
-
-    <section class="fx-home-stats mb-6" :aria-label="$t('home.statsAria')">
-      <div class="fx-card fx-home-stat">
-        <span class="fx-home-stat-icon" aria-hidden="true"><FxSvg name="cube" class="fx-icon" /></span>
-        <div class="min-w-0">
-          <p class="text-[11px] font-semibold uppercase tracking-wide text-zinc-400">{{ $t("home.items") }}</p>
-          <p class="mt-0.5 text-2xl font-semibold tabular-nums leading-none text-zinc-900">{{ data.item_count }}</p>
-        </div>
-      </div>
-      <div class="fx-card fx-home-stat">
-        <span class="fx-home-stat-icon" aria-hidden="true"><FxSvg name="mapPin" class="fx-icon" /></span>
-        <div class="min-w-0">
-          <p class="text-[11px] font-semibold uppercase tracking-wide text-zinc-400">{{ $t("home.locations") }}</p>
-          <p class="mt-0.5 text-2xl font-semibold tabular-nums leading-none text-zinc-900">{{ data.location_count }}</p>
-        </div>
-      </div>
-      <div class="fx-card fx-home-stat">
-        <span class="fx-home-stat-icon" aria-hidden="true"><FxSvg name="tag" class="fx-icon" /></span>
-        <div class="min-w-0">
-          <p class="text-[11px] font-semibold uppercase tracking-wide text-zinc-400">{{ $t("home.labels") }}</p>
-          <p class="mt-0.5 text-2xl font-semibold tabular-nums leading-none text-zinc-900">{{ data.label_count }}</p>
-        </div>
+      <form role="search" @submit.prevent="search">
+        <label for="home-q" class="home-search">
+          <FxIcon name="search" :size="18" style="color: var(--accent)" />
+          <input id="home-q" v-model="q" type="search" autocomplete="off" :placeholder="t('home.searchPlaceholderPhone')" :aria-label="t('home.searchLabel')" />
+        </label>
+      </form>
+      <div v-if="labels.length" class="home-chips">
+        <RouterLink v-for="l in labels" :key="l.ID" :to="{ path: '/items', query: { label: l.ID } }" class="hchip">
+          <span class="dot" :style="{ color: l.Color }"></span>{{ l.Name }}
+        </RouterLink>
       </div>
     </section>
 
-    <ItemsViewToggle storage-key="home_recent_items" class="fx-card overflow-hidden p-0">
-      <template #header>
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-5 py-4">
-          <h2 id="home-recent-items" class="text-sm font-semibold uppercase tracking-wide text-zinc-500">{{ $t("home.recentItems") }}</h2>
-          <div class="flex flex-wrap items-center gap-2">
-            <ItemsViewModeToolbar />
-            <RouterLink to="/items" class="text-sm font-medium text-sky-600 hover:text-sky-700">{{ $t("home.allItems") }}</RouterLink>
+    <div class="grid gap-3 max-sm:hidden" style="grid-template-columns: repeat(auto-fit, minmax(190px, 1fr))" :aria-label="t('home.quickActions')">
+      <button type="button" class="qa" @click="openScan()">
+        <span class="ic" style="background: var(--sun); color: var(--sun-ink)"><FxIcon name="scan" :stroke-width="2" /></span>
+        <span><span class="block font-semibold">{{ t("home.scan") }}</span><span class="mut">{{ t("home.scanHint") }}</span></span>
+      </button>
+      <button v-if="canItem" type="button" class="qa" @click="openCreateItem()">
+        <span class="ic c4"><FxIcon name="plus" :stroke-width="2" /></span>
+        <span><span class="block font-semibold">{{ t("home.addItem") }}</span><span class="mut">{{ t("home.addItemHint") }}</span></span>
+      </button>
+      <button v-if="canLoc" type="button" class="qa" @click="openCreateLocation()">
+        <span class="ic c1"><FxIcon name="place" /></span>
+        <span><span class="block font-semibold">{{ t("home.addLocation") }}</span><span class="mut">{{ t("home.addLocationHint") }}</span></span>
+      </button>
+      <RouterLink v-if="isAdmin" to="/tools" class="qa">
+        <span class="ic c2"><FxIcon name="print" /></span>
+        <span><span class="block font-semibold">{{ t("home.printLabels") }}</span><span class="mut">{{ t("home.printLabelsHint") }}</span></span>
+      </RouterLink>
+    </div>
+
+    <div class="flex flex-wrap items-start gap-5">
+      <section aria-labelledby="home-recent" class="panel home-recent min-w-0 overflow-hidden max-sm:w-full" style="flex: 2 1 520px">
+        <div class="flex items-baseline justify-between px-4 pb-2 pt-3.5 max-sm:pt-3.5">
+          <h2 id="home-recent" class="h2">{{ t("home.recentItems") }}</h2>
+          <RouterLink to="/items" class="text-sm font-semibold" style="color: var(--accent-text)">{{ t("home.allItems", { n: home?.item_count ?? "" }) }}</RouterLink>
+        </div>
+        <div class="home-rows"><div v-if="loading" aria-busy="true" :aria-label="t('common.loadingAria')">
+          <div v-for="n in 4" :key="n" class="row">
+            <span class="skel" style="width: 40px; height: 40px"></span>
+            <span class="flex flex-1 flex-col gap-2"><span class="skel" style="width: 55%; height: 12px"></span><span class="skel" style="width: 35%; height: 10px"></span></span>
           </div>
         </div>
-      </template>
-
-      <template v-if="data.recent_items.length">
-        <ul class="items-view-list-only divide-y divide-zinc-100">
-          <li v-for="row in data.recent_items" :key="row.item.ID">
-            <ItemListRow
-              :id="row.item.ID"
-              :name="row.item.Name"
-              :location-name="row.location_name"
-              :photo-path="row.item.PhotoPath"
-              :timestamp="fmtItemTime(row.item.UpdatedAt)"
-              :timestamp-iso="row.item.UpdatedAt"
-              :badge-label="row.recently_added ? $t('home.new') : $t('home.updated')"
-              :badge-tone="row.recently_added ? 'success' : 'warning'"
-            />
-          </li>
-        </ul>
-        <div class="items-view-gallery-only grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-          <ItemGalleryCard
-            v-for="row in data.recent_items"
-            :key="row.item.ID + '-g'"
-            :id="row.item.ID"
-            :name="row.item.Name"
-            :location-name="row.location_name"
-            :photo-path="row.item.PhotoPath"
-            :badge-label="row.recently_added ? $t('home.new') : $t('home.updated')"
-            :badge-tone="row.recently_added ? 'success' : 'warning'"
-          />
+        <p v-else-if="!recent.length" class="help px-4 pb-5">{{ t("home.noItems") }}</p>
+        <RouterLink v-for="it in recent" :key="it.ID" :to="'/items/' + it.ID" class="row home-row">
+          <span class="thumb" :class="colorClass(it.ID)">
+            <img v-if="it.has_photo" :src="'/items/' + it.ID + '/photo?size=thumb'" alt="" loading="lazy" class="h-full w-full object-cover" />
+            <FxIcon v-else name="item" />
+          </span>
+          <span class="flex min-w-0 flex-1 flex-col gap-1">
+            <span class="truncate text-sm font-semibold">{{ it.Name }}</span>
+            <span class="mut truncate">{{ pathOf(it) }}</span>
+          </span>
+          <span v-if="it.labels[0]" class="lbl max-md:hidden"><span class="dot" :style="{ color: it.labels[0].color }"></span>{{ it.labels[0].name }}</span>
+          <span class="id">{{ it.ID }}</span>
+        </RouterLink>
         </div>
-      </template>
-      <FxEmptyState v-else icon="cube" :title="$t('home.noItems')">
-        <FxButton v-if="isAdmin || can(PERM_ITEMS_WRITE)" variant="primary" size="sm" icon-left="plus" @click="openCreateItem()">{{ $t("home.addItem") }}</FxButton>
-      </FxEmptyState>
-    </ItemsViewToggle>
+      </section>
 
-    <section class="fx-card overflow-hidden p-0" aria-labelledby="home-locations">
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-5 py-4">
-        <h2 id="home-locations" class="text-sm font-semibold uppercase tracking-wide text-zinc-500">{{ $t("home.locations") }}</h2>
-        <RouterLink to="/locations" class="text-sm font-medium text-sky-600 hover:text-sky-700">{{ $t("home.allLocations") }}</RouterLink>
-      </div>
-      <ul v-if="data.home_locations.length" class="divide-y divide-zinc-100" role="list">
-        <li v-for="row in data.home_locations" :key="row.location.ID">
-          <LocationListRow
-            :id="row.location.ID"
-            :name="row.location.Name"
-            :sub-count="row.sub_location_count"
-            :sub-count-aria="row.sub_location_count === 1 ? $t('home.subLocationOne') : $t('home.subLocationMany', { n: row.sub_location_count })"
-            :badge-label="row.recently_added ? $t('home.new') : $t('home.updated')"
-            :badge-tone="row.recently_added ? 'success' : 'warning'"
-          />
-        </li>
-      </ul>
-      <FxEmptyState v-else icon="mapPin" :title="$t('home.noLocations')">
-        <FxButton v-if="isAdmin || can(PERM_LOCATIONS_WRITE)" variant="primary" size="sm" icon-left="plus" @click="openCreateLocation()">{{ $t("home.createLocation") }}</FxButton>
-      </FxEmptyState>
-    </section>
-
-    <section class="fx-card overflow-hidden p-0" aria-labelledby="home-labels-heading">
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-5 py-4">
-        <h2 id="home-labels-heading" class="text-sm font-semibold uppercase tracking-wide text-zinc-500">{{ $t("home.labels") }}</h2>
-        <div class="flex flex-wrap items-center gap-2">
-          <button v-if="isAdmin || can(PERM_LABELS_WRITE)" type="button" class="text-sm font-medium text-sky-600 hover:text-sky-700" @click="openCreateLabel()">
-            {{ $t("home.newLabel") }}
-          </button>
-          <RouterLink to="/labels" class="text-sm font-medium text-sky-600 hover:text-sky-700">{{ $t("home.allLabels") }}</RouterLink>
+      <section aria-labelledby="home-places" class="panel min-w-0 overflow-hidden max-sm:hidden" style="flex: 1 1 280px">
+        <div class="flex items-baseline justify-between px-4 pb-2 pt-3.5">
+          <h2 id="home-places" class="h2">{{ t("home.places") }}</h2>
+          <RouterLink to="/locations" class="text-sm font-semibold" style="color: var(--accent-text)">{{ t("home.allPlaces") }}</RouterLink>
         </div>
-      </div>
-      <div v-if="data.all_labels?.length" class="max-h-80 overflow-y-auto overscroll-y-contain px-5 py-4">
-        <div class="flex flex-wrap gap-2.5">
-          <RouterLink
-            v-for="lb in data.all_labels"
-            :key="lb.ID"
-            :to="{ path: '/search', query: { q: lb.Name } }"
-            class="group fx-home-label-chip max-w-[15rem]"
-          >
-            <span class="fx-home-label-chip-dot" :style="{ backgroundColor: lb.Color }" aria-hidden="true"></span>
-            <span class="min-w-0 truncate">{{ lb.Name }}</span>
-          </RouterLink>
-        </div>
-      </div>
-      <div v-else class="px-5 py-10 text-center">
-        <p class="text-sm text-zinc-500">{{ $t("home.noLabels") }}</p>
-        <button
-          v-if="isAdmin || can(PERM_LABELS_WRITE)"
+        <p v-if="!loading && !home?.home_locations?.length" class="help px-4 pb-5">{{ t("home.noPlaces") }}</p>
+        <RouterLink
+          v-for="p in (home?.home_locations ?? []).slice(0, 6)"
+          :key="p.location.ID"
+          :to="'/locations/' + p.location.ID"
+          class="row home-row"
         >
-          {{ $t("home.createLabel") }}
-        </button>
-      </div>
-    </section>
+          <span class="thumb" :class="colorClass(p.location.ID)"><PlaceIcon :name="p.location.Icon" :stroke-width="1.9" /></span>
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-sm font-semibold">{{ p.location.Name }}</span>
+            <span class="mut mt-0.5 block" style="font-size: 13px">{{ placeMeta(p) }}</span>
+          </span>
+          <FxIcon name="chevronRight" :size="18" style="color: var(--muted)" />
+        </RouterLink>
+      </section>
+    </div>
   </div>
 </template>
+
+<style scoped>
+.home-hero { padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; overflow: hidden; margin: -20px -16px 0; padding-top: 16px; border-radius: 0 0 20px 20px; box-shadow: var(--sh-2); border-width: 0; }
+.home-search { display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 12px; background: var(--surface); color: var(--ink); border-radius: 10px; box-shadow: var(--sh-1); }
+.home-search input { flex: 1; min-width: 0; border: 0; outline: 0; font-size: 15px; color: var(--ink); background: transparent; }
+/* Full-bleed sideways scroller: chips run to the screen edge so a cut-off chip hints there is more. */
+.home-chips { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; min-width: 0; margin: 0 -16px; padding: 0 16px 2px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: 16px; scrollbar-width: none; touch-action: pan-x; }
+.home-chips::-webkit-scrollbar { display: none; }
+.home-chips::after { content: ""; flex: 0 0 8px; }
+.home-chips .hchip { scroll-snap-align: start; max-width: none; }
+/* Mouse and trackpad users get a thin scrollbar, since they cannot swipe. */
+@media (pointer: fine) {
+  .home-chips { scrollbar-width: thin; padding-bottom: 6px; }
+  .home-chips::-webkit-scrollbar { display: block; height: 6px; }
+  .home-chips::-webkit-scrollbar-thumb { background: var(--hero-chip-line); border-radius: 3px; }
+}
+/* Same row height in "Zuletzt bearbeitet" and "Orte" so both cards line up. */
+.home-row { height: 64px; padding-top: 0; padding-bottom: 0; }
+/* Desktop: divider between card heading and first row in both cards (phones show the heading outside the card). */
+@media (min-width: 640px) { .home-row:first-child { border-top: 1px solid var(--line-2); } }
+.qa { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--sh-1); text-align: left; font: inherit; font-size: 14px; color: inherit; cursor: pointer; text-decoration: none; }
+.qa:hover { box-shadow: var(--sh-2); }
+@media (min-width: 640px) { .home-hero { display: none; } }
+@media (max-width: 639px) {
+  .home-recent { background: none; border: 0; box-shadow: none; overflow: visible; }
+  .home-recent > div:first-child { padding: 0 0 8px; }
+  .home-rows { overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--sh-1); }
+}
+</style>

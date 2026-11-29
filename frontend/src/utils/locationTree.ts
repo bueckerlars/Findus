@@ -1,5 +1,6 @@
-export type LocationNode = { ID: string; Name: string; children: LocationNode[] };
-export type LocationRow = { id: string; name: string; path: string; depth: number; hasKids: boolean };
+/** `item_count` counts items directly in the place, `item_count_recursive` also those below it. */
+export type LocationNode = { ID: string; Name: string; Icon?: string; children: LocationNode[]; item_count?: number; item_count_recursive?: number };
+export type LocationRow = { id: string; name: string; icon: string; path: string; depth: number; hasKids: boolean };
 
 /**
  * Tree rows in display order. Without a query only children of expanded nodes are listed;
@@ -12,7 +13,7 @@ export function locationRows(tree: LocationNode[], expanded: Set<string>, query 
     for (const n of nodes) {
       const path = prefix + n.Name;
       if (words.every((w) => path.toLowerCase().includes(w))) {
-        out.push({ id: n.ID, name: n.Name, path, depth, hasKids: n.children.length > 0 });
+        out.push({ id: n.ID, name: n.Name, icon: n.Icon ?? "", path, depth, hasKids: n.children.length > 0 });
       }
       if (words.length || expanded.has(n.ID)) walk(n.children, path + " / ", depth + 1);
     }
@@ -30,3 +31,6 @@ export function locationChain(tree: LocationNode[], id: string): LocationNode[] 
   }
   return [];
 }
+
+/** Display text for a root-first location path: "Home › Shelf › Box". */
+export const pathText = (path: { Name: string }[]) => path.map((p) => p.Name).join(" › ");

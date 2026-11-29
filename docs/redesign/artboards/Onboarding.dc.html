@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Findus erster Start</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/10e7ac11ab3913b95c22a7c8b37bec41">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="fx shell" style="min-height: 900px">
+  <nav class="side" aria-label="Hauptnavigation">
+    <a class="brand" href="Main.dc.html"><svg class="logo" width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><rect class="lg-bg" width="28" height="28" rx="7"></rect><path class="lg-f" d="M9.5 7h9.5v3.4h-5.6v2.5h4.8v3.3h-4.8V21H9.5z"></path></svg>Findus</a>
+    <a class="nav on" href="Main.dc.html" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>Suchen</a>
+    <a class="nav" href="Places.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 4h16v7H4zM4 15h16v5H4z"></path><path d="M9 7.5h6"></path></svg>Orte</a>
+    <a class="nav" href="Items.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"></path><path d="M4 7.5l8 4.5 8-4.5M12 12v9"></path></svg>Artikel<span class="cnt">0</span></a>
+    <a class="nav" href="MobileScan.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"></path></svg>Scannen</a>
+    <a class="nav" href="Tools.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2"></path><path d="M7 14h10v6H7z"></path></svg>Werkzeuge</a>
+    <div class="grow"></div>
+    <a class="nav" href="Settings.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg>Einstellungen</a>
+  </nav>
+
+  <main class="main">
+    <div class="wrap" style="max-width: 640px; padding-top: 48px">
+      <div>
+        <h1 class="h1">Hallo lars, hier ist noch nichts.</h1>
+        <p class="help" style="margin-top: 10px; font-size: 16px">Findus merkt sich, wo deine Sachen liegen. Dafür brauchst du zuerst Orte, also Räume, Regale oder Kisten.</p>
+      </div>
+
+      <ol class="panel" style="list-style: none; margin: 0; padding: 0">
+        <li class="line" style="padding: 18px 20px">
+          <span style="width: 28px; height: 28px; flex: none; border-radius: 50%; border: 1.5px solid var(--ink); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px">1</span>
+          <span style="flex: 1"><span style="display: block; font-weight: 600; font-size: 16px">Ersten Ort anlegen</span><span class="mut">Zum Beispiel „Keller“. Regale und Kisten darin kommen danach.</span></span>
+          <a href="SmallDialogs.dc.html" class="btn pri">Ort anlegen</a>
+        </li>
+        <li class="line" style="padding: 18px 20px; color: var(--muted)">
+          <span style="width: 28px; height: 28px; flex: none; border-radius: 50%; border: 1.5px solid var(--line-strong); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px">2</span>
+          <span style="flex: 1"><span style="display: block; font-weight: 600; font-size: 16px; color: var(--ink-2)">Ersten Artikel erfassen</span><span class="mut">Foto, Name, fertig.</span></span>
+        </li>
+        <li class="line" style="padding: 18px 20px; color: var(--muted)">
+          <span style="width: 28px; height: 28px; flex: none; border-radius: 50%; border: 1.5px solid var(--line-strong); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px">3</span>
+          <span style="flex: 1"><span style="display: block; font-weight: 600; font-size: 16px; color: var(--ink-2)">Etiketten drucken</span><span class="mut">Optional. Mit QR-Codes findest du Kisten per Handy.</span></span>
+        </li>
+      </ol>
+
+      <p class="help">Du hast schon eine Liste? <a href="Settings.dc.html" style="color: var(--accent-text); font-weight: 600; text-decoration: underline">Inventar importieren</a></p>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

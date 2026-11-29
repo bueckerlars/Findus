@@ -97,7 +97,7 @@ func writeLocationsCSV(zw *zip.Writer, locs []domain.Location) error {
 		return err
 	}
 	cw := csv.NewWriter(w)
-	if err := cw.Write([]string{"id", "name", "parent_id", "description", "qr_token", "created_at", "updated_at"}); err != nil {
+	if err := cw.Write([]string{"id", "name", "parent_id", "description", "icon", "qr_token", "created_at", "updated_at"}); err != nil {
 		return err
 	}
 	for _, l := range locs {
@@ -106,7 +106,7 @@ func writeLocationsCSV(zw *zip.Writer, locs []domain.Location) error {
 			pid = *l.ParentID
 		}
 		row := []string{
-			l.ID, escapeCSVFormula(l.Name), pid, escapeCSVFormula(l.Description), l.QRToken,
+			l.ID, escapeCSVFormula(l.Name), pid, escapeCSVFormula(l.Description), l.Icon, l.QRToken,
 			l.CreatedAt.UTC().Format(time.RFC3339Nano),
 			l.UpdatedAt.UTC().Format(time.RFC3339Nano),
 		}
@@ -309,6 +309,12 @@ func readLocationsCSV(raw []byte) ([]domain.Location, error) {
 	if err != nil {
 		return nil, err
 	}
+	iconCol := -1 // absent in older backups
+	for i, c := range h {
+		if strings.EqualFold(strings.TrimSpace(c), "icon") {
+			iconCol = i
+		}
+	}
 	var out []domain.Location
 	for _, row := range rows[1:] {
 		if err := safeCSVRowLength(row, 512000); err != nil {
@@ -320,6 +326,10 @@ func readLocationsCSV(raw []byte) ([]domain.Location, error) {
 		var pid *string
 		if p := strings.TrimSpace(getCol(row, idx, "parent_id")); p != "" {
 			pid = &p
+		}
+		icon := ""
+		if iconCol >= 0 && iconCol < len(row) {
+			icon = strings.TrimSpace(row[iconCol])
 		}
 		ct, err := time.Parse(time.RFC3339Nano, getCol(row, idx, "created_at"))
 		if err != nil {
@@ -334,6 +344,7 @@ func readLocationsCSV(raw []byte) ([]domain.Location, error) {
 			Name:        unescapeCSVFormula(getCol(row, idx, "name")),
 			ParentID:    pid,
 			Description: unescapeCSVFormula(getCol(row, idx, "description")),
+			Icon:        icon,
 			QRToken:     strings.TrimSpace(getCol(row, idx, "qr_token")),
 			CreatedAt:   ct.UTC(),
 			UpdatedAt:   ut.UTC(),

@@ -488,7 +488,7 @@ func (s *Server) mcpTools() []mcpTool {
 		{Name: "create_location", scope: "locations.create", Description: "Create a location.",
 			InputSchema: obj([]string{"name"}, locationProps),
 			run: func(ctx context.Context, _ func(string) bool, a mcpArgs) (any, error) {
-				l, err := s.Inventory.CreateLocation(ctx, deref(a.Name, ""), deref(a.Description, ""), optional(deref(a.ParentID, "")))
+				l, err := s.Inventory.CreateLocation(ctx, deref(a.Name, ""), deref(a.Description, ""), "", optional(deref(a.ParentID, "")))
 				if err != nil {
 					return nil, err
 				}
@@ -505,7 +505,7 @@ func (s *Server) mcpTools() []mcpTool {
 				if l.ParentID != nil {
 					parent = *l.ParentID
 				}
-				_, err = s.Inventory.UpdateLocation(ctx, l.ID, deref(a.Name, l.Name), deref(a.Description, l.Description), optional(deref(a.ParentID, parent)))
+				_, err = s.Inventory.UpdateLocation(ctx, l.ID, deref(a.Name, l.Name), deref(a.Description, l.Description), nil, optional(deref(a.ParentID, parent)))
 				return okResult, err
 			}},
 		{Name: "delete_location", scope: "locations.delete", Description: "Delete an empty location (no child locations, no items).",

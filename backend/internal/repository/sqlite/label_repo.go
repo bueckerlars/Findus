@@ -35,6 +35,25 @@ func (r *LabelRepo) ListAll(ctx context.Context) ([]domain.Label, error) {
 	return out, rows.Err()
 }
 
+// ItemCounts returns how many items carry each label (zero counts are omitted).
+func (r *LabelRepo) ItemCounts(ctx context.Context) (map[string]int64, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT label_id, COUNT(*) FROM item_labels GROUP BY label_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make(map[string]int64)
+	for rows.Next() {
+		var id string
+		var n int64
+		if err := rows.Scan(&id, &n); err != nil {
+			return nil, err
+		}
+		out[id] = n
+	}
+	return out, rows.Err()
+}
+
 func (r *LabelRepo) GetByID(ctx context.Context, id string) (*domain.Label, error) {
 	row := r.db.QueryRowContext(ctx, `
 		SELECT id, name, color, default_template_type, created_at, updated_at FROM labels WHERE id = ?`, id)

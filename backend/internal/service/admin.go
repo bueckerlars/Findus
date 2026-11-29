@@ -42,7 +42,7 @@ func (a *Admin) GetRegistrationMode(ctx context.Context) (domain.RegistrationMod
 	return m, nil
 }
 
-func (a *Admin) CreateInvite(ctx context.Context, adminID string, role domain.Role, ttl time.Duration) (*domain.Invite, error) {
+func (a *Admin) CreateInvite(ctx context.Context, adminID string, role domain.Role, ttl time.Duration, groupIDs []string) (*domain.Invite, error) {
 	if role != domain.RoleAdmin && role != domain.RoleUser {
 		return nil, fmt.Errorf("%w: role", domain.ErrValidation)
 	}
@@ -52,6 +52,18 @@ func (a *Admin) CreateInvite(ctx context.Context, adminID string, role domain.Ro
 	if ttl > 30*24*time.Hour {
 		ttl = 30 * 24 * time.Hour
 	}
+	seen := map[string]bool{}
+	gids := []string{}
+	for _, id := range groupIDs {
+		if id = strings.TrimSpace(id); id == "" || seen[id] {
+			continue
+		}
+		if _, err := a.Groups.GetGroup(ctx, id); err != nil {
+			return nil, fmt.Errorf("%w: unknown group", domain.ErrValidation)
+		}
+		seen[id] = true
+		gids = append(gids, id)
+	}
 	now := time.Now().UTC()
 	inv := &domain.Invite{
 		ID:        newID(),
@@ -60,6 +72,7 @@ func (a *Admin) CreateInvite(ctx context.Context, adminID string, role domain.Ro
 		Role:      role,
 		ExpiresAt: now.Add(ttl),
 		CreatedAt: now,
+		GroupIDs:  gids,
 	}
 	if err := a.Invites.Create(ctx, inv); err != nil {
 		return nil, err
@@ -69,6 +82,11 @@ func (a *Admin) CreateInvite(ctx context.Context, adminID string, role domain.Ro
 
 func (a *Admin) ListInvites(ctx context.Context) ([]domain.Invite, error) {
 	return a.Invites.ListRecent(ctx, 200)
+}
+
+// RevokeInvite blocks an open invite so its link stops working.
+func (a *Admin) RevokeInvite(ctx context.Context, id string) error {
+	return a.Invites.Revoke(ctx, id, time.Now().UTC())
 }
 
 func (a *Admin) CreateUser(ctx context.Context, username, email, password string, role domain.Role) (*domain.User, error) {
@@ -155,4 +173,32 @@ func (a *Admin) SetUserRole(ctx context.Context, id string, role domain.Role) er
 	}
 	_, err = a.Users.BumpSessionVersion(ctx, id)
 	return err
+}
+
+// DeleteUser removes an account together with its sessions, invites, group links and MCP access.
+// Items, locations and labels are not owned per user and stay. Admins cannot delete themselves or the last admin.
+func (a *Admin) DeleteUser(ctx context.Context, actorID, id string) error {
+	u, err := a.Users.GetByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if id == actorID {
+		return fmt.Errorf("you cannot delete your own account: %w", domain.ErrConflict)
+	}
+	if u.Role == domain.RoleAdmin {
+		all, err := a.Users.List(ctx)
+		if err != nil {
+			return err
+		}
+		admins := 0
+		for _, x := range all {
+			if x.Role == domain.RoleAdmin {
+				admins++
+			}
+		}
+		if admins <= 1 {
+			return fmt.Errorf("the last admin cannot be deleted: %w", domain.ErrConflict)
+		}
+	}
+	return a.Users.Delete(ctx, id)
 }

@@ -1,7 +1,36 @@
 import { createRouter, createWebHistory } from "vue-router";
+import type { RouteLocation } from "vue-router";
 import { useCreateModals } from "../composables/useCreateModals";
 import { canAccessAnyPermission, useSession } from "../session";
 import { PERM_ITEMS_WRITE, PERM_LABELS_WRITE, PERM_LOCATIONS_WRITE } from "../permissions";
+
+/*
+ * Route table (redesign IA). "→" = view rendered today; views marked (old) are pre-redesign and get replaced.
+ *
+ *   /                          Start / Suchen   → HomeView; /?q= redirects to /items?q=
+ *   /items                     Artikel          → ItemsListView (filters, sort, view and page live in the query)
+ *   /items/:id                 Artikel-Detail   → ItemDetailView (old), ?edit=1 opens editing
+ *   /locations                 Orte             → LocationsListView
+ *   /locations/:id             Ort-Detail       → LocationDetailView; /locations/:id/edit → LocationFormView
+ *   /tools                     Werkzeuge        → ToolsView, admin
+ *   /settings                  → /settings/account, layout SettingsLayout
+ *     account                  Konto            → ProfileView
+ *     appearance               Darstellung      → AppearanceSettingsView
+ *     ai                       KI-Zugriff       → McpSettings
+ *     members                  Mitglieder       → AdminUsersView, admin; members/groups[/new|/:id/edit] redirect to members?group=new|<id> (dialog)
+ *     labels                   Labels           → LabelsListView; labels/:id/edit redirects to labels?edit=<id> (dialog)
+ *     templates                Vorlagen         → AdminTemplatesView, admin; templates/new, templates/:id/edit redirect to templates?edit=new|<id> (dialog)
+ *     general                  Allgemein        → AdminSettingsView, admin
+ *     data                     Daten & Backup   → components/settings/DataSettings, admin
+ *   /more                      Mehr (mobile)    → MoreView
+ *   /login, /register          guest            → LoginView, RegisterView (old)
+ *
+ * Create shortcuts (/items/new, /locations/new, /labels/new) open the create modals.
+ * Old paths redirect: /search, /profile, /labels/*, /admin/*.
+ */
+
+const keepQuery = (path: string) => (to: RouteLocation) => ({ path, query: to.query, hash: to.hash });
+const admin = { requiresAdmin: true };
 
 const router = createRouter({
   history: createWebHistory(),
@@ -12,8 +41,12 @@ const router = createRouter({
       path: "/",
       component: () => import("../layouts/BaseLayout.vue"),
       children: [
-        { path: "", component: () => import("../views/HomeView.vue") },
-        { path: "profile", component: () => import("../views/ProfileView.vue") },
+        {
+          path: "",
+          component: () => import("../views/HomeView.vue"),
+          beforeEnter: (to) => (to.query.q !== undefined ? { path: "/items", query: to.query, replace: true } : true),
+        },
+        { path: "more", component: () => import("../views/MoreView.vue") },
         { path: "locations", component: () => import("../views/LocationsListView.vue") },
         {
           path: "locations/new",
@@ -55,38 +88,56 @@ const router = createRouter({
             query: { ...to.query, edit: "1" },
           }),
         },
-        { path: "search", component: () => import("../views/SearchView.vue") },
-        { path: "labels", component: () => import("../views/LabelsListView.vue") },
+        { path: "tools", component: () => import("../views/ToolsView.vue"), meta: admin },
+        {
+          path: "settings",
+          component: () => import("../views/SettingsLayout.vue"),
+          redirect: "/settings/account",
+          children: [
+            { path: "account", component: () => import("../views/ProfileView.vue") },
+            { path: "appearance", component: () => import("../views/AppearanceSettingsView.vue") },
+            { path: "ai", component: () => import("../components/McpSettings.vue") },
+            { path: "members", component: () => import("../views/AdminUsersView.vue"), meta: admin },
+            { path: "labels", component: () => import("../views/LabelsListView.vue") },
+            { path: "members/groups", redirect: "/settings/members?group=new" },
+            { path: "members/groups/new", redirect: "/settings/members?group=new" },
+            { path: "members/groups/:id/edit", redirect: (to) => `/settings/members?group=${String(to.params.id)}` },
+            { path: "labels/:id/edit", redirect: (to) => `/settings/labels?edit=${String(to.params.id)}` },
+            { path: "templates/new", redirect: "/settings/templates?edit=new" },
+            { path: "templates/:id/edit", redirect: (to) => `/settings/templates?edit=${String(to.params.id)}` },
+            { path: "templates", component: () => import("../views/AdminTemplatesView.vue"), meta: admin },
+            { path: "general", component: () => import("../views/AdminSettingsView.vue"), meta: admin },
+            { path: "data", component: () => import("../components/settings/DataSettings.vue"), meta: admin },
+          ],
+        },
+
+        // ---- old paths ----
+        { path: "search", redirect: keepQuery("/items") },
+        { path: "profile", redirect: "/settings/account" },
+        { path: "labels", redirect: keepQuery("/settings/labels") },
         {
           path: "labels/new",
           meta: { requiresAnyPermission: [PERM_LABELS_WRITE] },
           redirect: () => {
             const { setPending } = useCreateModals();
             setPending({ kind: "label" });
-            return { path: "/labels", replace: true };
+            return { path: "/settings/labels", replace: true };
           },
         },
-        { path: "labels/:id/edit", component: () => import("../views/LabelFormView.vue"), meta: { requiresAnyPermission: [PERM_LABELS_WRITE] } },
-        { path: "tools", component: () => import("../views/ToolsView.vue"), meta: { requiresAdmin: true } },
-        {
-          path: "admin",
-          component: () => import("../views/AdminLayout.vue"),
-          meta: { requiresAdmin: true },
-          redirect: "/admin/users",
-          children: [
-            { path: "users", component: () => import("../views/AdminUsersView.vue") },
-            { path: "groups", component: () => import("../views/AdminGroupsView.vue") },
-            { path: "groups/new", component: () => import("../views/AdminGroupFormView.vue") },
-            { path: "groups/:id/edit", component: () => import("../views/AdminGroupFormView.vue") },
-            { path: "settings", component: () => import("../views/AdminSettingsView.vue") },
-            { path: "label-generator", redirect: "/tools" },
-            { path: "templates", component: () => import("../views/AdminTemplatesView.vue") },
-            { path: "templates/new", component: () => import("../views/AdminTemplateFormView.vue") },
-            { path: "templates/:id/edit", component: () => import("../views/AdminTemplateFormView.vue") },
-          ],
-        },
+        { path: "labels/:id/edit", redirect: (to) => `/settings/labels?edit=${String(to.params.id)}` },
+        { path: "admin", redirect: "/settings/members" },
+        { path: "admin/users", redirect: "/settings/members" },
+        { path: "admin/groups", redirect: "/settings/members" },
+        { path: "admin/groups/new", redirect: "/settings/members?group=new" },
+        { path: "admin/groups/:id/edit", redirect: (to) => `/settings/members?group=${String(to.params.id)}` },
+        { path: "admin/settings", redirect: "/settings/general" },
+        { path: "admin/label-generator", redirect: "/tools" },
+        { path: "admin/templates", redirect: "/settings/templates" },
+        { path: "admin/templates/new", redirect: "/settings/templates?edit=new" },
+        { path: "admin/templates/:id/edit", redirect: (to) => `/settings/templates?edit=${String(to.params.id)}` },
       ],
     },
+    { path: "/:pathMatch(.*)*", redirect: "/" },
   ],
 });
 

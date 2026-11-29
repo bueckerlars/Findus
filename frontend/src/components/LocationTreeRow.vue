@@ -1,93 +1,45 @@
 <script setup lang="ts">
-import { computed } from "vue";
 import { RouterLink } from "vue-router";
 import { useI18n } from "vue-i18n";
-import FxSvg from "./FxSvg.vue";
-import FxQrMenuButton from "./FxQrMenuButton.vue";
-import LocationTreeRow from "./LocationTreeRow.vue";
+import FxIcon from "./FxIcon.vue";
+import PlaceIcon from "./PlaceIcon.vue";
+import type { LocationRow } from "../utils/locationTree";
 
 const { t } = useI18n();
 
-export type LocationTreeNode = { ID: string; Name: string; children: LocationTreeNode[] };
-
-const props = defineProps<{
-  node: LocationTreeNode;
-  isExpanded: (id: string) => boolean;
-  toggle: (id: string) => void;
-  isAdmin: boolean;
-}>();
-
-const hasKids = computed(() => props.node.children.length > 0);
-const open = computed(() => props.isExpanded(props.node.ID));
-
-function onExpandClick() {
-  if (!hasKids.value) return;
-  props.toggle(props.node.ID);
-}
+/** One row of the Orte tree (Places.dc.html). The view flattens the tree with locationRows(). */
+defineProps<{ row: LocationRow; open: boolean; count: number; meta?: string; flat?: boolean }>();
+defineEmits<{ toggle: [] }>();
 </script>
 
 <template>
-  <li class="relative list-none">
-    <div
-      class="flex min-h-[3.25rem] items-center gap-1.5 px-3 py-2.5 transition-colors sm:gap-2 sm:px-4 sm:py-3"
-      :class="hasKids ? 'hover:bg-zinc-50/90' : 'hover:bg-zinc-50/80'"
+  <div
+    role="treeitem"
+    :aria-level="row.depth + 1"
+    :aria-expanded="row.hasKids && !flat ? open : undefined"
+    class="flex items-center gap-1 rounded-md hover:bg-surface-2"
+    :style="{ height: '48px', paddingLeft: flat ? '8px' : row.depth * 28 + 'px' }"
+  >
+    <button
+      v-if="row.hasKids && !flat"
+      type="button"
+      class="btn ghost icon sm"
+      style="width: 32px; height: 32px"
+      :aria-label="t('locations.toggle', { name: row.name })"
+      @click="$emit('toggle')"
     >
-      <button
-        v-if="hasKids"
-        type="button"
-        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-zinc-500 outline-offset-2 transition hover:bg-zinc-100 hover:text-zinc-800 focus-visible:outline focus-visible:ring-2 focus-visible:ring-sky-300/50"
-        :aria-expanded="open ? 'true' : 'false'"
-        :aria-label="open ? t('locationTreeRow.collapse') : t('locationTreeRow.expand')"
-        @click="onExpandClick"
-      >
-        <FxSvg
-          name="chevronRight"
-          class="h-4 w-4 shrink-0 text-current transition-transform duration-200 ease-out motion-reduce:transition-none"
-          :class="open ? 'rotate-90' : ''"
-        />
-      </button>
-      <span v-else class="h-9 w-9 shrink-0" aria-hidden="true"></span>
-
-      <RouterLink
-        :to="'/locations/' + node.ID"
-        class="min-w-0 flex-1 truncate text-left text-[15px] font-medium text-zinc-900 outline-offset-2 transition-colors hover:text-sky-800"
-      >
-        {{ node.Name }}
-      </RouterLink>
-
-      <div class="flex shrink-0 items-center gap-1" @click.stop>
-        <FxQrMenuButton
-          :png-url="'/locations/' + node.ID + '/qr.png'"
-          :download-name="node.Name"
-          :label-title="node.Name"
-          :hint="t('locationDetail.qrHint')"
-        />
-        <RouterLink
-          v-if="isAdmin"
-          :to="'/locations/' + node.ID + '/edit'"
-          class="fx-icon-btn"
-          :aria-label="t('locationDetail.editLocation')"
-          :title="t('locationDetail.edit')"
-        >
-          <FxSvg name="pencilSquare" />
-        </RouterLink>
-      </div>
-    </div>
-
-    <ul
-      v-if="hasKids && open"
-      class="divide-y divide-zinc-100/90 border-t border-zinc-100 bg-zinc-50/50"
-      role="group"
-      :aria-label="t('locationTreeRow.subLocationsOf', { name: node.Name })"
+      <FxIcon name="chevronRight" :stroke-width="2" :class="open ? 'rotate-90' : ''" />
+    </button>
+    <span v-else-if="!flat" class="shrink-0" style="width: 32px" aria-hidden="true"></span>
+    <RouterLink
+      :to="'/locations/' + row.id"
+      class="flex min-w-0 flex-1 items-baseline gap-2.5"
+      :style="{ fontSize: '16px', fontWeight: row.depth === 0 ? 600 : 500 }"
     >
-      <LocationTreeRow
-        v-for="ch in node.children"
-        :key="ch.ID"
-        :node="ch"
-        :is-expanded="isExpanded"
-        :toggle="toggle"
-        :is-admin="isAdmin"
-      />
-    </ul>
-  </li>
+      <PlaceIcon :name="row.icon" :size="18" class="shrink-0 self-center" style="color: var(--muted)" />
+      <span class="truncate">{{ flat ? row.path : row.name }}</span>
+      <span v-if="meta" class="mut max-sm:hidden">{{ meta }}</span>
+    </RouterLink>
+    <span class="mut text-right max-sm:!w-16" style="width: 90px; padding-right: 12px">{{ t("locations.itemCount", { n: count }) }}</span>
+  </div>
 </template>

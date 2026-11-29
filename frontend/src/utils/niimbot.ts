@@ -121,7 +121,8 @@ export async function renderNiimbotLabel(label: NiimbotLabel, widthMm: number, h
   const p = niimbotPrinter.value;
   const { width, height } = labelDots(widthMm, heightMm, p?.dpi ?? 203, p?.direction ?? "top", p?.headDots);
   const qr = await loadImage(label.qrUrl);
-  await document.fonts.ready;
+  // Inter is no longer the UI font, so it is not loaded by the page: load it before measuring text.
+  await Promise.all([document.fonts.load("16px Inter"), document.fonts.load("bold 16px Inter")]);
   const boxes = labelBoxes(width, height, qr.naturalWidth);
   if (!boxes) throw new Error("label-too-small");
 

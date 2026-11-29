@@ -187,14 +187,14 @@ func (r *ItemRepo) searchLikeExtended(ctx context.Context, q string, limit int) 
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT DISTINCT i.id, i.name, i.description, i.location_id, i.template_type, i.template_data, i.additional_data, i.photo_path, i.qr_token, i.created_at, i.updated_at
 		FROM items i
-		WHERE i.name LIKE ? ESCAPE '\\' OR i.description LIKE ? ESCAPE '\\'
-		OR i.template_data LIKE ? ESCAPE '\\'
-		OR i.additional_data LIKE ? ESCAPE '\\'
-		OR i.search_labels LIKE ? ESCAPE '\\'
-		OR i.search_location LIKE ? ESCAPE '\\'
+		WHERE i.name LIKE ? ESCAPE '\' OR i.description LIKE ? ESCAPE '\'
+		OR i.template_data LIKE ? ESCAPE '\'
+		OR i.additional_data LIKE ? ESCAPE '\'
+		OR i.search_labels LIKE ? ESCAPE '\'
+		OR i.search_location LIKE ? ESCAPE '\'
 		OR EXISTS (
 			SELECT 1 FROM item_labels il INNER JOIN labels lb ON lb.id = il.label_id
-			WHERE il.item_id = i.id AND lb.name LIKE ? ESCAPE '\\'
+			WHERE il.item_id = i.id AND lb.name LIKE ? ESCAPE '\'
 		)
 		ORDER BY i.name LIMIT ?`,
 		pat, pat, pat, pat, pat, pat, pat, limit)

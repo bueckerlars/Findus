@@ -87,13 +87,9 @@ onUnmounted(() => {
 </script>
 
 <template>
+  <!-- Confirm dialog per docs/redesign/artboards/Feedback.dc.html -->
   <Teleport to="body">
-    <div class="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6" role="presentation">
-      <div
-        class="absolute inset-0 bg-zinc-950/40 backdrop-blur-[2px]"
-        aria-hidden="true"
-        @pointerdown="onBackdropPointerDown"
-      />
+    <div class="scrim z-[100] max-sm:!p-3" role="presentation" @pointerdown="onBackdropPointerDown">
       <div
         ref="panelRef"
         role="alertdialog"
@@ -101,30 +97,20 @@ onUnmounted(() => {
         :aria-labelledby="titleId"
         :aria-describedby="message ? descId : undefined"
         tabindex="-1"
-        class="relative z-[1] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-zinc-200/90 bg-white p-6 shadow-xl ring-1 ring-zinc-950/[0.04] max-sm:max-h-[min(90dvh,28rem)] sm:max-h-[min(85vh,32rem)]"
+        class="dlg max-w-[440px]"
         @pointerdown.stop
       >
-        <h2 :id="titleId" class="text-lg font-semibold tracking-tight text-zinc-900">
-          {{ title }}
-        </h2>
-        <p v-if="message" :id="descId" class="mt-2 text-sm leading-relaxed text-zinc-600">
-          {{ message }}
-        </p>
-        <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button
-            ref="cancelBtnRef"
-            type="button"
-            class="fx-btn-secondary w-full sm:w-auto"
-            @click="emit('cancel')"
-          >
+        <div class="dlg-h">
+          <h2 :id="titleId" class="h3">{{ title }}</h2>
+        </div>
+        <div v-if="message" class="dlg-b">
+          <p :id="descId" class="help !text-sm !text-ink-2">{{ message }}</p>
+        </div>
+        <div class="dlg-f">
+          <button ref="cancelBtnRef" type="button" class="btn ghost" @click="emit('cancel')">
             {{ cancelLabel }}
           </button>
-          <button
-            type="button"
-            class="w-full sm:w-auto"
-            :class="variant === 'danger' ? 'fx-btn-danger' : 'fx-btn-primary'"
-            @click="emit('confirm')"
-          >
+          <button type="button" class="btn" :class="variant === 'danger' ? 'danger' : 'pri'" @click="emit('confirm')">
             {{ confirmLabel }}
           </button>
         </div>

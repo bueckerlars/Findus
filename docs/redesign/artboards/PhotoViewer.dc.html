@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Findus Foto ansehen</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/10e7ac11ab3913b95c22a7c8b37bec41">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="fx dark" role="dialog" aria-modal="true" aria-label="Foto: Akku-Bohrschrauber" style="width: 1280px; height: 800px; background: #0B0C0D; display: flex; flex-direction: column">
+  <div style="display: flex; align-items: center; gap: 12px; padding: 16px 20px">
+    <span style="flex: 1; font-weight: 600">Akku-Bohrschrauber Makita DDF485</span>
+    <a href="Item.dc.html" class="btn ghost">Herunterladen</a>
+    <button type="button" class="btn ghost">Ersetzen</button>
+    <button type="button" class="btn ghost icon" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+  </div>
+  <div style="flex: 1; display: flex; align-items: center; justify-content: center; padding: 0 40px 40px">
+    <div class="c1" role="img" aria-label="Foto in voller Größe" style="height: 100%; aspect-ratio: 4 / 3; border-radius: 4px; display: flex; align-items: center; justify-content: center">
+      <svg width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="0.9" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"></path><path d="M4 7.5l8 4.5 8-4.5M12 12v9"></path></svg>
+    </div>
+  </div>
+  <p class="mut" style="margin: 0 0 18px; text-align: center">Esc oder Klick neben das Bild schließt</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

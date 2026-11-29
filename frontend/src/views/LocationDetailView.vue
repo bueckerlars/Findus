@@ -2,137 +2,211 @@
 import { onMounted, onUnmounted, ref, computed, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { api, postJson } from "../api";
+import { api, inventoryVersion, postJson } from "../api";
+import { colorClass } from "../utils/colorClass";
 import { confirmAlert } from "../composables/useAlertDialog";
 import { toast } from "../composables/useToast";
 import { useCreateModals } from "../composables/useCreateModals";
 import { setLocationDetailCommandHandlers } from "../composables/useLocationDetailCommandBridge";
 import { useSession } from "../session";
 import { PERM_ITEMS_WRITE, PERM_LOCATIONS_WRITE } from "../permissions";
-import ItemsViewToggle from "../components/ItemsViewToggle.vue";
-import ItemsViewModeToolbar from "../components/ItemsViewModeToolbar.vue";
-import FxSvg from "../components/FxSvg.vue";
-import ItemPhotoPlaceholder from "../components/ItemPhotoPlaceholder.vue";
-import FxQrMenuButton from "../components/FxQrMenuButton.vue";
+import { pathText, type LocationNode } from "../utils/locationTree";
+import type { NiimbotLabel } from "../utils/niimbot";
+import FxIcon from "../components/FxIcon.vue";
+import PlaceIcon from "../components/PlaceIcon.vue";
+import LocationIconPicker from "../components/LocationIconPicker.vue";
 import FxSkeleton from "../components/primitives/FxSkeleton.vue";
 import FxSkeletonList from "../components/primitives/FxSkeletonList.vue";
-import FxEmptyState from "../components/primitives/FxEmptyState.vue";
-import FxButton from "../components/primitives/FxButton.vue";
-import ItemListRow from "../components/ItemListRow.vue";
-import ItemGalleryCard from "../components/ItemGalleryCard.vue";
-import QrScanModal from "../components/QrScanModal.vue";
-import FxModal from "../components/FxModal.vue";
-import LocationPicker from "../components/LocationPicker.vue";
+import FxDropdownMenu from "../components/primitives/FxDropdownMenu.vue";
+import FxDropdownItem from "../components/primitives/FxDropdownItem.vue";
+import MoveDialog from "../components/MoveDialog.vue";
+import { openScan } from "../composables/useScan";
+import NiimbotPrintModal from "../components/NiimbotPrintModal.vue";
 
-type Location = { ID: string; Name: string; Description: string; ParentID?: string | null };
-type Item = { ID: string; Name: string; Description: string; PhotoPath?: string | null };
-type Crumb = { ID: string; Name: string };
+type Location = { ID: string; Name: string; Description: string; Icon?: string; ParentID?: string | null };
+type Crumb = { ID: string; Name: string; Icon?: string };
+type Item = { ID: string; Name: string; LocationID: string; PhotoPath?: string | null; location_path?: Crumb[] };
+type Group = { id: string; name: string; icon?: string; items: Item[] };
 
 const route = useRoute();
 const router = useRouter();
 const { isAdmin, can } = useSession();
 const canManageLocations = computed(() => isAdmin.value || can(PERM_LOCATIONS_WRITE));
-const canCreateItemsHere = computed(() => isAdmin.value || can(PERM_ITEMS_WRITE));
+const canWriteItems = computed(() => isAdmin.value || can(PERM_ITEMS_WRITE));
 const { openCreateItem, openCreateLocation } = useCreateModals();
-const { t, locale } = useI18n();
+const { t } = useI18n();
 
 const loc = ref<Location | null>(null);
-const scanning = ref(false);
-const selecting = ref(false);
-const selected = ref(new Set<string>());
-const moveOpen = ref(false);
-const moveTarget = ref("");
-const moving = ref(false);
 const children = ref<Location[]>([]);
 const items = ref<Item[]>([]);
 const breadcrumb = ref<Crumb[]>([]);
-const backHref = ref("/locations");
-const backLabel = ref("All locations");
+const itemsFailed = ref(false);
+const selected = ref(new Set<string>());
+const moveIds = ref<string[] | null>(null);
+const labelLoad = ref<(() => Promise<NiimbotLabel[]>) | null>(null);
+const VIEW_KEY = "findus.locationView";
+const view = ref<"grid" | "list">(readView());
 
-const displayBackLabel = computed(() => {
-  void locale.value;
-  return backLabel.value === "All locations" ? t("home.allLocations") : backLabel.value;
-});
+function readView(): "grid" | "list" {
+  try {
+    const v = localStorage.getItem(VIEW_KEY);
+    if (v === "grid" || v === "list") return v;
+  } catch {
+    /* storage unavailable */
+  }
+  return window.matchMedia("(max-width: 639px)").matches ? "list" : "grid";
+}
+function setView(v: "grid" | "list") {
+  view.value = v;
+  try {
+    localStorage.setItem(VIEW_KEY, v);
+  } catch {
+    /* ignore */
+  }
+}
 
 const id = computed(() => route.params.id as string);
-const itemsViewKey = computed(() => "location_items_" + id.value);
+
+// Groups: items directly here first, then one group per sub-location that holds items.
+const groups = computed<Group[]>(() => {
+  const map = new Map<string, Group>();
+  const rel = (it: Item) => {
+    const p = it.location_path ?? [];
+    const i = p.findIndex((c) => c.ID === id.value);
+    return pathText(p.slice(i + 1));
+  };
+  for (const it of items.value) {
+    let g = map.get(it.LocationID);
+    if (!g) {
+      const direct = it.LocationID === id.value;
+      g = { id: it.LocationID, name: direct ? t("locations.directIn", { name: loc.value?.Name ?? "" }) : rel(it), icon: direct ? loc.value?.Icon : it.location_path?.at(-1)?.Icon, items: [] };
+      map.set(it.LocationID, g);
+    }
+    g.items.push(it);
+  }
+  return [...map.values()].sort((a, b) => Number(b.id === id.value) - Number(a.id === id.value));
+});
+const emptyChildren = computed(() => children.value.filter((c) => !groups.value.some((g) => g.id === c.ID)));
+const summary = computed(() => {
+  const n = items.value.length;
+  const direct = groups.value.find((g) => g.id === id.value)?.items.length ?? 0;
+  return groups.value.length > 1 || (n && !direct) ? t("locations.summaryGroups", { n, groups: groups.value.length }) : t("locations.itemCount", { n });
+});
+
+const iconOpen = ref(false);
+const iconWrap = ref<HTMLElement | null>(null);
+function onDocDown(e: Event) {
+  if (iconOpen.value && !iconWrap.value?.contains(e.target as Node)) iconOpen.value = false;
+}
+onMounted(() => document.addEventListener("pointerdown", onDocDown));
+onUnmounted(() => document.removeEventListener("pointerdown", onDocDown));
+
+// Saves at once; the old icon comes back if the request fails.
+async function setIcon(icon: string) {
+  const l = loc.value;
+  if (!l || (l.Icon ?? "") === icon) return;
+  const before = l.Icon;
+  l.Icon = icon;
+  try {
+    await postJson("/api/locations/" + l.ID, { name: l.Name, description: l.Description, icon, parent_id: l.ParentID ?? "" });
+    iconOpen.value = false;
+  } catch {
+    l.Icon = before;
+    toast.error(t("placeIcons.saveFailed"));
+  }
+}
+
 
 onMounted(load);
+// The global scan modal moves items without telling this view.
+watch(inventoryVersion, () => void load().catch(() => {}));
 watch(id, () => {
-  scanning.value = false;
-  stopSelecting();
+  selected.value = new Set();
+  moveIds.value = null;
+  loc.value = null;
   void load();
 });
+
 async function load() {
-  const r = await api<{
-    location: Location;
-    children: Location[];
-    items: Item[];
-    breadcrumb: Crumb[];
-    back_href: string;
-    back_label: string;
-  }>("/api/locations/" + id.value);
+  const here = id.value;
+  const r = await api<{ location: Location; children: Location[] | null; breadcrumb: Crumb[] | null }>("/api/locations/" + here);
+  if (here !== id.value) return;
   loc.value = r.location;
-  // Backend JSON encodes empty Go slices as null; normalize for template .length / v-for.
   children.value = r.children ?? [];
-  items.value = r.items ?? [];
   breadcrumb.value = r.breadcrumb ?? [];
-  backHref.value = r.back_href;
-  backLabel.value = r.back_label;
+  itemsFailed.value = false;
+  try {
+    const all: Item[] = [];
+    for (let offset = 0; ; offset += 500) {
+      const p = await api<{ items: Item[] | null; total: number }>(`/api/items?location_id=${here}&recursive=1&limit=500&offset=${offset}&sort=name`);
+      all.push(...(p.items ?? []));
+      if (all.length >= p.total || !p.items?.length) break;
+    }
+    if (here === id.value) items.value = all;
+  } catch {
+    itemsFailed.value = true;
+  }
 }
 
-function stopSelecting() {
-  selecting.value = false;
-  selected.value = new Set();
-  moveOpen.value = false;
-}
-
-function toggleSelected(itemId: string) {
+function toggleSel(itemId: string) {
   const next = new Set(selected.value);
   if (!next.delete(itemId)) next.add(itemId);
   selected.value = next;
 }
-
-function toggleSelectAll() {
-  selected.value = new Set(selected.value.size === items.value.length ? [] : items.value.map((it) => it.ID));
+function groupAllSelected(g: Group) {
+  return g.items.every((it) => selected.value.has(it.ID));
+}
+function toggleGroup(g: Group) {
+  const next = new Set(selected.value);
+  const all = groupAllSelected(g);
+  for (const it of g.items) all ? next.delete(it.ID) : next.add(it.ID);
+  selected.value = next;
 }
 
-function openMove() {
-  moveTarget.value = "";
-  moveOpen.value = true;
+// Only a shared source location can be disabled as target.
+const moveCurrent = computed(() => {
+  const locs = new Set(items.value.filter((it) => moveIds.value?.includes(it.ID)).map((it) => it.LocationID));
+  return locs.size === 1 ? [...locs][0] : undefined;
+});
+const selectedItems = computed(() => items.value.filter((it) => selected.value.has(it.ID)));
+
+function openMove(ids: string[]) {
+  moveIds.value = ids;
 }
 
-function closeMove() {
-  if (!moving.value) moveOpen.value = false;
+async function onMoved(p: { locationId: string; locationName: string; moved: number }) {
+  const ids = moveIds.value ?? [];
+  // Previous location per item, so Undo can put each one back.
+  const prev = new Map(items.value.filter((it) => ids.includes(it.ID)).map((it) => [it.ID, it.LocationID]));
+  moveIds.value = null;
+  selected.value = new Set();
+  toast(p.moved === 1 ? t("locations.moveDoneOne", { name: p.locationName }) : t("locations.moveDone", { n: p.moved, name: p.locationName }), {
+    duration: 8000,
+    action: { label: t("locations.undo"), onClick: () => void undo(prev) },
+  });
+  await load();
 }
 
-async function moveSelected() {
-  if (!moveTarget.value || moving.value) return;
-  moving.value = true;
-  const here = id.value;
-  const ids = [...selected.value];
-  const target = moveTarget.value;
-  let done = 0;
+async function undo(prev: Map<string, string>) {
+  const byLoc = new Map<string, string[]>();
+  for (const [itemId, locId] of prev) byLoc.set(locId, [...(byLoc.get(locId) ?? []), itemId]);
   try {
-    for (const itemId of ids) {
-      await postJson("/api/items/" + itemId + "/move", { location_id: target });
-      done++;
-    }
-    toast.success(t("moveItems.done", { n: done }));
+    for (const [locId, ids] of byLoc) await postJson("/api/items/move", { item_ids: ids, location_id: locId });
+    toast.success(t("locations.undone"));
   } catch (e) {
-    const reason = e instanceof Error ? e.message : t("common.saveFailed");
-    toast.error(t("moveItems.partial", { n: done, total: ids.length, reason }));
-  } finally {
-    moving.value = false;
-    // After navigating away there is nothing left to update here.
-    if (id.value === here) {
-      moveOpen.value = false;
-      // Items that were not moved stay selected for another try.
-      selected.value = new Set(ids.slice(done));
-      if (!selected.value.size) selecting.value = false;
-      await load();
-    }
+    toast.error(e instanceof Error ? e.message : t("locations.undoFailed"));
   }
+  await load();
+}
+
+function printSelected() {
+  const picked = selectedItems.value;
+  labelLoad.value = async () => picked.map((it) => ({ qrUrl: `/items/${it.ID}/qr.png?px=1`, title: it.Name, subtitle: it.ID }));
+}
+function printLocation() {
+  if (!loc.value) return;
+  const l = loc.value;
+  labelLoad.value = async () => [{ qrUrl: `/locations/${l.ID}/qr.png?px=1`, title: l.Name }];
 }
 
 function qrDownloadFilename(): string {
@@ -167,30 +241,58 @@ watch(
       setLocationDetailCommandHandlers(null);
       return;
     }
-    const shared = {
-      downloadQrPng: downloadLocationQrPng,
-      copyPageLink: copyLocationPageLink,
-    };
-    if (canManageLocations.value) {
-      setLocationDetailCommandHandlers({
-        ...shared,
-        deleteLocation: () => del(),
-      });
-    } else {
-      setLocationDetailCommandHandlers(shared);
-    }
+    const shared = { downloadQrPng: downloadLocationQrPng, copyPageLink: copyLocationPageLink };
+    setLocationDetailCommandHandlers(canManageLocations.value ? { ...shared, deleteLocation: () => del() } : shared);
   },
   { flush: "post" },
 );
 
-onUnmounted(() => {
-  setLocationDetailCommandHandlers(null);
-});
+onUnmounted(() => setLocationDetailCommandHandlers(null));
+
+function countDescendants(nodes: LocationNode[]): number {
+  return nodes.reduce((n, c) => n + 1 + countDescendants(c.children), 0);
+}
+function findNode(nodes: LocationNode[], target: string): LocationNode | undefined {
+  for (const n of nodes) {
+    const hit = n.ID === target ? n : findNode(n.children, target);
+    if (hit) return hit;
+  }
+}
 
 async function del() {
+  if (!loc.value) return;
+  const name = loc.value.Name;
+  let places = children.value.length;
+  try {
+    const tr = await api<{ tree: LocationNode[] | null }>("/api/locations");
+    const node = findNode(tr.tree ?? [], id.value);
+    if (node) places = countDescendants(node.children);
+  } catch {
+    /* fall back to direct children */
+  }
+  if (items.value.length || places) {
+    // Only empty locations can be deleted: show the design's blocked dialog.
+    const msg =
+      items.value.length && places
+        ? t("locations.blockedMsg", { items: items.value.length, places })
+        : items.value.length
+          ? t("locations.blockedItems", { items: items.value.length })
+          : t("locations.blockedPlaces", { places });
+    const go = await confirmAlert({
+      title: t("locations.blockedTitle", { name }),
+      message: msg,
+      confirmLabel: t("locations.moveContent"),
+      cancelLabel: t("locations.close"),
+      variant: "default",
+    });
+    if (!go) return;
+    if (items.value.length && canWriteItems.value) openMove(items.value.map((it) => it.ID));
+    else if (children.value.length) await router.push("/locations/" + children.value[0].ID);
+    return;
+  }
   const ok = await confirmAlert({
-    title: t("locationDetail.deleteTitle"),
-    message: t("locationDetail.deleteMsg"),
+    title: t("locations.deleteTitle", { name }),
+    message: t("locations.deleteMsg"),
     confirmLabel: t("common.delete"),
     variant: "danger",
   });
@@ -206,152 +308,151 @@ async function del() {
 </script>
 
 <template>
-  <div v-if="!loc" class="mx-auto max-w-3xl space-y-5" :aria-label="$t('common.loadingAria')" aria-busy="true">
+  <div v-if="!loc" class="wrap" :aria-label="$t('common.loadingAria')" aria-busy="true">
     <FxSkeleton width="6rem" height="0.75rem" />
-    <div class="fx-card p-5 space-y-3">
+    <div class="panel raised space-y-3" style="padding: 16px">
       <FxSkeleton width="14rem" height="1.5rem" />
-      <FxSkeleton width="80%" height="0.75rem" />
       <FxSkeleton width="60%" height="0.75rem" />
     </div>
-    <div class="fx-card overflow-hidden p-0">
-      <FxSkeletonList :rows="4" />
-    </div>
+    <div class="panel"><FxSkeletonList :rows="4" /></div>
   </div>
-  <div v-else class="mx-auto max-w-3xl">
-    <RouterLink :to="backHref" class="inline-flex items-center gap-1 text-sm font-medium text-sky-600 hover:text-sky-700">{{ displayBackLabel }}</RouterLink>
-
-    <nav class="mt-4 flex flex-wrap items-center gap-x-1 gap-y-1 text-sm text-zinc-500" :aria-label="$t('common.breadcrumb')">
+  <div v-else class="wrap" style="gap: 16px">
+    <nav :aria-label="$t('locations.path')" class="crumb" style="flex-wrap: nowrap; min-width: 0">
+      <RouterLink to="/locations" style="flex: none">{{ $t("locations.title") }}</RouterLink>
+      <span v-if="breadcrumb.length > 2" class="sm:hidden" aria-hidden="true">/ …</span>
       <template v-for="(c, i) in breadcrumb" :key="c.ID">
-        <span v-if="i > 0" class="text-zinc-300">/</span>
-        <RouterLink class="hover:text-sky-600" :to="'/locations/' + c.ID">{{ c.Name }}</RouterLink>
+        <span :class="i < breadcrumb.length - 2 ? 'contents max-sm:hidden' : 'contents'"><span aria-hidden="true">/</span><RouterLink :to="'/locations/' + c.ID" class="crumb-t">{{ c.Name }}</RouterLink></span>
       </template>
+      <span aria-hidden="true">/</span><span aria-current="page" class="crumb-t" style="color: var(--ink)">{{ loc.Name }}</span>
     </nav>
 
-    <div class="mt-4 fx-card p-6 sm:p-8">
-      <div class="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-        <div class="min-w-0 flex-1">
-          <h1 class="text-2xl font-semibold tracking-tight text-zinc-900">{{ loc.Name }}</h1>
-          <p v-if="loc.Description" class="mt-3 whitespace-pre-wrap text-zinc-600">{{ loc.Description }}</p>
-          <p v-else class="mt-3 text-sm italic text-zinc-400">{{ $t("common.noDescription") }}</p>
+    <section class="panel raised max-sm:!border-0 max-sm:!bg-transparent max-sm:!p-0 max-sm:!shadow-none" style="padding: 16px; display: flex; flex-wrap: wrap; gap: 14px; align-items: center">
+      <span v-if="!canManageLocations" class="ic c4 max-sm:hidden" style="width: 44px; height: 44px; border-radius: 12px"><PlaceIcon :name="loc.Icon" :size="22" /></span>
+      <div v-else ref="iconWrap" class="relative max-sm:hidden" @keydown.esc="iconOpen = false">
+        <button type="button" class="ic c4" style="width: 44px; height: 44px; border-radius: 12px; cursor: pointer" :aria-label="$t('placeIcons.changeIcon')" aria-haspopup="dialog" :aria-expanded="iconOpen" @click="iconOpen = !iconOpen">
+          <PlaceIcon :name="loc.Icon" :size="22" />
+        </button>
+        <div v-if="iconOpen" role="dialog" :aria-label="$t('placeIcons.changeIcon')" class="panel raised absolute left-0 z-20" style="top: 52px; width: 292px; padding: 10px">
+          <LocationIconPicker :model-value="loc.Icon ?? ''" @update:model-value="setIcon" />
         </div>
-        <div class="flex shrink-0 flex-row flex-wrap items-center gap-2 sm:justify-end">
-          <FxQrMenuButton
-            :png-url="'/locations/' + loc.ID + '/qr.png'"
-            :download-name="loc.Name"
-            :label-title="loc.Name"
-            :hint="$t('locationDetail.qrHint')"
-          />
-          <template v-if="canManageLocations">
-            <RouterLink :to="'/locations/' + loc.ID + '/edit'" class="fx-icon-btn" :aria-label="$t('locationDetail.editLocation')" :title="$t('locationDetail.edit')">
-              <FxSvg name="pencilSquare" />
-            </RouterLink>
-            <button type="button" class="fx-icon-btn-danger" :aria-label="$t('locationDetail.deleteLocation')" :title="$t('locationDetail.delete')" @click="del">
-              <FxSvg name="trash" />
-            </button>
+      </div>
+      <div style="flex: 1 1 260px; min-width: 0">
+        <h1 class="h1">{{ loc.Name }}</h1>
+        <p class="help" style="margin-top: 4px">
+          <template v-if="loc.Description">{{ loc.Description }} · </template>{{ summary }}
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2 max-sm:w-full max-sm:flex-nowrap">
+        <button type="button" class="btn pri lg sm:hidden max-sm:flex-1" @click="openScan({ locationId: loc.ID })"><FxIcon name="scan" />{{ $t("locations.scanHere") }}</button>
+        <button type="button" class="btn max-sm:hidden" @click="openScan({ locationId: loc.ID })"><FxIcon name="scan" />{{ $t("locations.scanHere") }}</button>
+        <button type="button" class="btn max-sm:hidden" @click="printLocation">{{ $t("locations.label") }}</button>
+        <FxDropdownMenu>
+          <template #trigger>
+            <button type="button" class="btn icon" :aria-label="$t('locations.actions')"><FxIcon name="more" /></button>
           </template>
-        </div>
+          <FxDropdownItem class="sm:hidden" @select="printLocation">{{ $t("locations.label") }}</FxDropdownItem>
+          <template v-if="canManageLocations">
+            <FxDropdownItem icon="pencilSquare" :to="'/locations/' + loc.ID + '/edit'">{{ $t("locations.edit") }}</FxDropdownItem>
+            <FxDropdownItem icon="trash" tone="danger" @select="del">{{ $t("locations.delete") }}</FxDropdownItem>
+          </template>
+        </FxDropdownMenu>
+        <button v-if="canWriteItems" type="button" class="btn pri max-sm:hidden" @click="openCreateItem({ locationId: loc.ID })">
+          <FxIcon name="plus" :stroke-width="2" />{{ $t("locations.add") }}
+        </button>
+      </div>
+    </section>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <a v-for="g in groups" :key="g.id" :href="'#g-' + g.id" class="chip">
+        <PlaceIcon v-if="g.id !== loc.ID" :name="g.icon" :size="14" :style="{ color: `var(--t${colorClass(g.id).slice(1)}i)` }" />
+        {{ g.id === loc.ID ? $t("locations.directHere") : g.name }} <span class="mut">{{ g.items.length }}</span>
+      </a>
+      <RouterLink v-for="c in emptyChildren" :key="c.ID" :to="'/locations/' + c.ID" class="chip"><PlaceIcon :name="c.Icon" :size="14" :style="{ color: `var(--t${colorClass(c.ID).slice(1)}i)` }" />{{ c.Name }} <span class="mut">0</span></RouterLink>
+      <button v-if="canManageLocations" type="button" class="chip add" @click="openCreateLocation({ parentId: loc.ID })">{{ $t("locations.subPlace") }}</button>
+      <span class="flex-1"></span>
+      <div class="seg" role="group" :aria-label="$t('locations.view')">
+        <button type="button" :aria-pressed="view === 'grid'" @click="setView('grid')">{{ $t("locations.grid") }}</button>
+        <button type="button" :aria-pressed="view === 'list'" @click="setView('list')">{{ $t("locations.list") }}</button>
       </div>
     </div>
 
-    <section class="mt-6 fx-card p-6">
-      <div class="flex items-center justify-between gap-3">
-        <h2 class="text-base font-semibold text-zinc-900">{{ $t("locationDetail.inside") }}</h2>
-        <button
-          v-if="canManageLocations"
-          type="button"
-          class="text-sm font-medium text-sky-600 hover:text-sky-700"
-          @click="openCreateLocation({ parentId: loc.ID })"
-        >
-          {{ $t("locationDetail.addSub") }}
-        </button>
+    <p v-if="itemsFailed" class="note" role="alert">{{ $t("locations.loadFailed") }}</p>
+    <p v-else-if="!items.length" class="help">{{ $t("locations.empty") }}</p>
+
+    <section
+      v-for="g in groups"
+      :id="'g-' + g.id"
+      :key="g.id"
+      :aria-label="g.name"
+      class="flex flex-col"
+      style="gap: 12px; scroll-margin-top: 16px"
+    >
+      <div class="flex items-center gap-3 py-1.5" style="border-bottom: 1px solid var(--line)">
+        <span class="ic" :class="colorClass(g.id)" style="width: 30px; height: 30px; border-radius: 8px"><PlaceIcon :name="g.icon" :size="16" :stroke-width="2" /></span>
+        <component :is="g.id === loc.ID ? 'span' : RouterLink" :to="g.id === loc.ID ? undefined : '/locations/' + g.id" style="font-weight: 650">{{ g.name }}</component>
+        <span class="mut">{{ g.items.length }}</span>
+        <span class="flex-1"></span>
+        <button type="button" class="btn ghost sm" @click="toggleGroup(g)">{{ groupAllSelected(g) ? $t("locations.selectNone") : $t("locations.selectAll") }}</button>
       </div>
-      <ul class="mt-4 space-y-2">
-        <li v-for="ch in children" :key="ch.ID">
-          <RouterLink :to="'/locations/' + ch.ID" class="group fx-list-row">
-            <span class="font-medium">{{ ch.Name }}</span>
-            <span class="text-zinc-400" aria-hidden="true"><FxSvg name="chevronRight" class="fx-icon h-4 w-4" /></span>
+
+      <div v-if="view === 'grid'" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px">
+        <div
+          v-for="it in g.items"
+          :key="it.ID"
+          class="relative flex flex-col overflow-hidden rounded-card border border-line bg-surface shadow-1"
+          :class="selected.has(it.ID) ? 'outline outline-2 -outline-offset-1 outline-accent' : ''"
+        >
+          <div :class="colorClass(it.ID)" class="flex items-center justify-center overflow-hidden" style="aspect-ratio: 4 / 3">
+            <img v-if="it.PhotoPath" :src="'/items/' + it.ID + '/photo?size=thumb'" alt="" loading="lazy" class="h-full w-full object-cover" />
+            <FxIcon v-else name="item" :size="30" :stroke-width="1.4" />
+          </div>
+          <input type="checkbox" class="cb absolute left-2.5 top-2.5" :checked="selected.has(it.ID)" :aria-label="$t('locations.select', { name: it.Name })" @change="toggleSel(it.ID)" />
+          <RouterLink :to="'/items/' + it.ID" class="flex flex-col gap-1.5" style="padding: 10px 12px 12px">
+            <span style="font-weight: 600; line-height: 1.3">{{ it.Name }}</span>
+            <span><span class="id">{{ it.ID }}</span></span>
           </RouterLink>
-        </li>
-        <li v-if="!children.length">
-          <FxEmptyState icon="mapPin" :title="$t('locationDetail.noSub')" />
-        </li>
-      </ul>
+        </div>
+      </div>
+      <div v-else class="panel">
+        <div v-for="it in g.items" :key="it.ID" class="row" :class="{ sel: selected.has(it.ID) }" style="padding: 10px 16px">
+          <input type="checkbox" class="cb" :checked="selected.has(it.ID)" :aria-label="$t('locations.select', { name: it.Name })" @change="toggleSel(it.ID)" />
+          <RouterLink :to="'/items/' + it.ID" class="flex min-w-0 flex-1 items-center gap-4">
+            <span class="thumb" :class="colorClass(it.ID)">
+              <img v-if="it.PhotoPath" :src="'/items/' + it.ID + '/photo?size=thumb'" alt="" loading="lazy" class="h-full w-full object-cover" />
+              <FxIcon v-else name="item" :stroke-width="1.6" />
+            </span>
+            <span class="min-w-0 flex-1 truncate" style="font-weight: 600">{{ it.Name }}</span>
+            <span class="id">{{ it.ID }}</span>
+          </RouterLink>
+        </div>
+      </div>
     </section>
 
-    <ItemsViewToggle :storage-key="itemsViewKey" class="mt-4 fx-card p-6">
-      <template #header>
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <h2 class="text-base font-semibold text-zinc-900">{{ $t("locationDetail.itemsHere") }}</h2>
-          <div v-if="selecting" class="flex flex-wrap items-center gap-2">
-            <button type="button" class="text-sm font-medium text-sky-600 hover:text-sky-700" :disabled="moving" @click="toggleSelectAll">
-              {{ selected.size === items.length ? $t("moveItems.selectNone") : $t("moveItems.selectAll") }}
-            </button>
-            <button type="button" class="fx-btn-secondary" :disabled="moving" @click="stopSelecting">{{ $t("common.cancel") }}</button>
-            <button type="button" class="fx-btn-primary" :disabled="!selected.size" @click="openMove">
-              {{ $t("moveItems.move", { n: selected.size }) }}
-            </button>
-          </div>
-          <div v-else class="flex flex-wrap items-center gap-2">
-            <ItemsViewModeToolbar />
-            <button type="button" class="fx-btn-secondary inline-flex items-center gap-1.5" @click="scanning = true">
-              <FxSvg name="qr" />
-              {{ $t("qrScan.button") }}
-            </button>
-            <button v-if="canCreateItemsHere && items.length" type="button" class="fx-btn-secondary" @click="selecting = true">
-              {{ $t("moveItems.start") }}
-            </button>
-            <button
-              v-if="canCreateItemsHere"
-              type="button"
-              class="text-sm font-medium text-sky-600 hover:text-sky-700"
-              @click="openCreateItem({ locationId: loc.ID })"
-            >
-              {{ $t("locationDetail.addItem") }}
-            </button>
-          </div>
-        </div>
-      </template>
+    <div
+      v-if="selected.size"
+      role="region"
+      :aria-label="$t('locations.selection')"
+      class="sticky mx-auto flex w-full flex-wrap items-center gap-2.5 max-sm:!bottom-[88px]"
+      style="bottom: 24px; margin-top: 28px; max-width: 640px; padding: 10px 10px 10px 18px; background: var(--inverse); color: var(--inverse-ink); border-radius: 14px; box-shadow: var(--shadow)"
+    >
+      <span class="flex-1" style="font-weight: 650">{{ $t("locations.selectedN", { n: selected.size }) }}</span>
+      <button type="button" class="btn ghost" style="color: var(--inverse-ink)" @click="selected = new Set()">{{ $t("locations.clear") }}</button>
+      <button type="button" class="btn" @click="printSelected">{{ $t("locations.printLabels") }}</button>
+      <button v-if="canWriteItems" type="button" class="btn sun" @click="openMove([...selected])">{{ $t("locations.moveTo") }}</button>
+    </div>
 
-      <ul v-if="selecting" class="mt-4 divide-y divide-zinc-100 overflow-hidden rounded-xl border border-zinc-200/80 bg-white">
-        <li v-for="it in items" :key="it.ID">
-          <label class="flex min-h-[3.25rem] cursor-pointer items-center gap-3 px-3 py-2 hover:bg-zinc-50">
-            <input type="checkbox" class="h-5 w-5 shrink-0 accent-sky-600" :checked="selected.has(it.ID)" @change="toggleSelected(it.ID)" />
-            <span class="min-w-0 break-words font-medium text-zinc-900">{{ it.Name }}</span>
-          </label>
-        </li>
-      </ul>
-      <div v-else-if="items.length" class="mt-4">
-        <ul class="items-view-list-only divide-y divide-zinc-100 overflow-hidden rounded-xl border border-zinc-200/80 bg-white shadow-sm ring-1 ring-zinc-950/[0.03]">
-          <li v-for="it in items" :key="it.ID">
-            <ItemListRow :id="it.ID" :name="it.Name" :photo-path="it.PhotoPath" />
-          </li>
-        </ul>
-        <div class="items-view-gallery-only grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-          <ItemGalleryCard
-            v-for="it in items"
-            :key="it.ID + '-g'"
-            :id="it.ID"
-            :name="it.Name"
-            :photo-path="it.PhotoPath"
-          />
-        </div>
-      </div>
-      <FxEmptyState v-else class="mt-4" icon="cube" :title="$t('locationDetail.emptyItemsHere')" />
-    </ItemsViewToggle>
-
-    <FxModal :model-value="moveOpen" :title="$t('moveItems.title', { n: selected.size })" @update:model-value="closeMove">
-      <label class="fx-label" for="fx-move-items-target">{{ $t("moveItems.target") }}</label>
-      <LocationPicker id="fx-move-items-target" v-model="moveTarget" :disabled-id="loc.ID" />
-      <template #footer>
-        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button type="button" class="fx-btn-secondary w-full sm:w-auto" :disabled="moving" @click="closeMove">{{ $t("common.cancel") }}</button>
-          <button type="button" class="fx-btn-primary w-full sm:w-auto" :disabled="!moveTarget || moving" :aria-busy="moving || undefined" @click="moveSelected">
-            {{ $t("moveItems.confirm") }}
-          </button>
-        </div>
-      </template>
-    </FxModal>
-
-    <QrScanModal v-if="scanning" :location-id="loc.ID" :location-name="loc.Name" @close="scanning = false" @moved="load" />
+    <MoveDialog
+      v-if="moveIds"
+      :item-ids="moveIds"
+      :item-names="items.filter((it) => moveIds!.includes(it.ID)).map((it) => it.Name)"
+      :current-location-id="moveCurrent"
+      @close="moveIds = null"
+      @moved="onMoved"
+    />
+    <NiimbotPrintModal v-if="labelLoad" :load="labelLoad" @close="labelLoad = null" />
   </div>
 </template>
+
+<style scoped>
+.crumb-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+</style>

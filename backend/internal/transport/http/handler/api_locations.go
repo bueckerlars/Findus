@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"net/http"
 	"sort"
 	"strings"
@@ -12,18 +13,24 @@ import (
 type apiLocationTreeNode struct {
 	ID       string                `json:"ID"`
 	Name     string                `json:"Name"`
+	Icon     string                `json:"Icon"`
 	Children []apiLocationTreeNode `json:"children"`
+	// ItemCount counts items directly in this location, ItemCountRecursive also those in all sub-locations.
+	ItemCount          int64 `json:"item_count"`
+	ItemCountRecursive int64 `json:"item_count_recursive"`
 }
 
-func buildLocationTreeNodes(byParent map[string][]domain.Location, id string) []apiLocationTreeNode {
+func buildLocationTreeNodes(byParent map[string][]domain.Location, direct map[string]int64, id string) []apiLocationTreeNode {
 	kids := byParent[id]
 	out := make([]apiLocationTreeNode, 0, len(kids))
 	for _, l := range kids {
-		out = append(out, apiLocationTreeNode{
-			ID:       l.ID,
-			Name:     l.Name,
-			Children: buildLocationTreeNodes(byParent, l.ID),
-		})
+		n := apiLocationTreeNode{ID: l.ID, Name: l.Name, Icon: l.Icon, ItemCount: direct[l.ID]}
+		n.Children = buildLocationTreeNodes(byParent, direct, l.ID)
+		n.ItemCountRecursive = n.ItemCount
+		for _, c := range n.Children {
+			n.ItemCountRecursive += c.ItemCountRecursive
+		}
+		out = append(out, n)
 	}
 	return out
 }
@@ -50,7 +57,12 @@ func (s *Server) APILocationsList(w http.ResponseWriter, r *http.Request) {
 		})
 		byParent[k] = sl
 	}
-	tree := buildLocationTreeNodes(byParent, "")
+	direct, err := s.Locs.ItemCountsByLocationID(ctx)
+	if err != nil {
+		s.writeJSONError(w, http.StatusInternalServerError, "server error")
+		return
+	}
+	tree := buildLocationTreeNodes(byParent, direct, "")
 	s.writeJSON(w, http.StatusOK, map[string]any{"tree": tree})
 }
 
@@ -69,6 +81,7 @@ func (s *Server) APILocationNew(w http.ResponseWriter, r *http.Request) {
 type apiLocationCreateReq struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
+	Icon        string `json:"icon"`
 	ParentID    string `json:"parent_id"`
 }
 
@@ -84,7 +97,7 @@ func (s *Server) APILocationCreate(w http.ResponseWriter, r *http.Request) {
 	if parent != "" {
 		p = &parent
 	}
-	loc, err := s.Inventory.CreateLocation(ctx, req.Name, req.Description, p)
+	loc, err := s.Inventory.CreateLocation(ctx, req.Name, req.Description, req.Icon, p)
 	if err != nil {
 		s.writeError(w, http.StatusBadRequest, err)
 		return
@@ -169,7 +182,10 @@ func (s *Server) APILocationEdit(w http.ResponseWriter, r *http.Request) {
 func (s *Server) APILocationUpdate(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := r.PathValue("id")
-	var req apiLocationCreateReq
+	var req struct {
+		apiLocationCreateReq
+		Icon *string `json:"icon"` // omitted keeps the stored icon
+	}
 	if err := readJSON(r, &req); err != nil {
 		s.writeJSONError(w, http.StatusBadRequest, "invalid json")
 		return
@@ -179,7 +195,7 @@ func (s *Server) APILocationUpdate(w http.ResponseWriter, r *http.Request) {
 	if parent != "" {
 		p = &parent
 	}
-	if _, err := s.Inventory.UpdateLocation(ctx, id, req.Name, req.Description, p); err != nil {
+	if _, err := s.Inventory.UpdateLocation(ctx, id, req.Name, req.Description, req.Icon, p); err != nil {
 		s.writeError(w, http.StatusBadRequest, err)
 		return
 	}
@@ -194,4 +210,38 @@ func (s *Server) APILocationDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.writeJSON(w, http.StatusOK, map[string]string{"next": "/locations"})
+}
+
+// locationItemTotals maps every location id to the number of items in it and all its descendants.
+func (s *Server) locationItemTotals(ctx context.Context) (map[string]int64, error) {
+	all, err := s.Locs.ListAll(ctx, 100000)
+	if err != nil {
+		return nil, err
+	}
+	direct, err := s.Locs.ItemCountsByLocationID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	byParent := make(map[string][]domain.Location)
+	for _, l := range all {
+		key := ""
+		if l.ParentID != nil {
+			key = *l.ParentID
+		}
+		byParent[key] = append(byParent[key], l)
+	}
+	totals := make(map[string]int64, len(all))
+	var walk func(id string) int64
+	walk = func(id string) int64 {
+		n := direct[id]
+		for _, c := range byParent[id] {
+			n += walk(c.ID)
+		}
+		totals[id] = n
+		return n
+	}
+	for _, l := range byParent[""] {
+		walk(l.ID)
+	}
+	return totals, nil
 }

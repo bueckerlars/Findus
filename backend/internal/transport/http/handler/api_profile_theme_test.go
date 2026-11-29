@@ -87,6 +87,7 @@ func TestAPIProfileThemePatch(t *testing.T) {
 	rrBad := patch("not-a-theme")
 	require.Equal(t, http.StatusBadRequest, rrBad.Code)
 
+	// Legacy theme names are still accepted and stored in the new format.
 	rrOk := patch("forest")
 	require.Equal(t, http.StatusOK, rrOk.Code)
 	var patchOut struct {
@@ -96,7 +97,7 @@ func TestAPIProfileThemePatch(t *testing.T) {
 		} `json:"user"`
 	}
 	require.NoError(t, json.NewDecoder(rrOk.Body).Decode(&patchOut))
-	require.Equal(t, "forest", patchOut.User.Theme)
+	require.Equal(t, "light-petrol", patchOut.User.Theme)
 
 	rrMe := httptest.NewRecorder()
 	reqMe := httptest.NewRequest(http.MethodGet, "/api/me", nil)
@@ -113,9 +114,9 @@ func TestAPIProfileThemePatch(t *testing.T) {
 	}
 	require.NoError(t, json.NewDecoder(rrMe.Body).Decode(&meOut))
 	require.Equal(t, patchOut.User.ID, meOut.User.ID)
-	require.Equal(t, "forest", meOut.User.Theme)
+	require.Equal(t, "light-petrol", meOut.User.Theme)
 
-	rrNight := patch("night")
+	rrNight := patch("dark-violet")
 	require.Equal(t, http.StatusOK, rrNight.Code)
 	var nightOut struct {
 		User struct {
@@ -123,7 +124,27 @@ func TestAPIProfileThemePatch(t *testing.T) {
 		} `json:"user"`
 	}
 	require.NoError(t, json.NewDecoder(rrNight.Body).Decode(&nightOut))
-	require.Equal(t, "night", nightOut.User.Theme)
+	require.Equal(t, "dark-violet", nightOut.User.Theme)
+
+	// nav only: theme stays, nav is normalized.
+	b, _ := json.Marshal(map[string]string{"nav": "!places,scan,bogus"})
+	req := httptest.NewRequest(http.MethodPatch, "/api/profile/theme", bytes.NewReader(b))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-CSRF-Token", csrf)
+	req.AddCookie(&http.Cookie{Name: "findus_csrf", Value: csrf})
+	req.AddCookie(&http.Cookie{Name: "findus_session", Value: session})
+	rrNav := httptest.NewRecorder()
+	h.ServeHTTP(rrNav, req)
+	require.Equal(t, http.StatusOK, rrNav.Code, rrNav.Body.String())
+	var navOut struct {
+		User struct {
+			Theme string `json:"theme"`
+			Nav   string `json:"nav"`
+		} `json:"user"`
+	}
+	require.NoError(t, json.NewDecoder(rrNav.Body).Decode(&navOut))
+	require.Equal(t, "dark-violet", navOut.User.Theme)
+	require.Equal(t, "!places,scan,items,tools,!labels", navOut.User.Nav)
 }
 
 func cookieValue(cookies []*http.Cookie, name string) string {

@@ -86,7 +86,7 @@ func TestQRedirectResolvesReservedTokenAfterItemCreation(t *testing.T) {
 	require.Equal(t, "item_0001", created.ID)
 	require.Equal(t, token, created.QRToken)
 
-	other, err := inv.CreateLocation(ctx, "Elsewhere", "", nil)
+	other, err := inv.CreateLocation(ctx, "Elsewhere", "", "", nil)
 	require.NoError(t, err)
 	require.NoError(t, inv.MoveItem(ctx, created.ID, other.ID))
 	moved, err := items.GetByID(ctx, created.ID)

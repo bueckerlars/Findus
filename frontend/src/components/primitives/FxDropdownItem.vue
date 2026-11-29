@@ -35,6 +35,7 @@ function onSelect(event: Event) {
 <template>
   <DropdownMenuItem :class="classes" :disabled="disabled" @select="onSelect">
     <FxSvg v-if="icon" :name="icon" class="h-4 w-4 shrink-0" />
+    <slot name="icon" />
     <span class="min-w-0 flex-1 truncate"><slot /></span>
   </DropdownMenuItem>
 </template>

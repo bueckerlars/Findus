@@ -2,18 +2,18 @@
 import { ref, computed, onMounted, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink, useRoute, useRouter } from "vue-router";
-import AuthBackground from "../components/AuthBackground.vue";
 import AuthFormInput from "../components/AuthFormInput.vue";
-import GuestNav from "../components/GuestNav.vue";
 import { api, postJson } from "../api";
 import { useSession } from "../session";
 import {
+  REGISTER_PASSWORD_MIN,
   registerEmailFormatOk,
   registerPasswordLengthOk,
   registerUsernameLengthOk,
 } from "../utils/registerValidation";
-import FxAlert from "../components/primitives/FxAlert.vue";
-import FxButton from "../components/primitives/FxButton.vue";
+import FxLogo from "../components/FxLogo.vue";
+import FxIcon from "../components/FxIcon.vue";
+import { usernameInitial } from "../utils/initial";
 
 type Bootstrap = {
   user_count: number;
@@ -41,6 +41,14 @@ const boot = ref<Bootstrap | null>(null);
 const submitting = ref(false);
 const attemptedSubmit = ref(false);
 
+type InviteInfo = { valid: boolean; inviter?: string; expires_at?: string };
+const inviteInfo = ref<InviteInfo | null>(null);
+const inviteLeft = computed(() => {
+  if (!inviteInfo.value?.expires_at) return "";
+  const hours = Math.max(1, Math.ceil((new Date(inviteInfo.value.expires_at).getTime() - Date.now()) / 3_600_000));
+  return hours < 48 ? t("auth.register.inviteHours", { n: hours }) : t("auth.register.inviteDays", Math.ceil(hours / 24));
+});
+
 const usernameRemote = ref<UsernameRemote>("idle");
 let usernameDebounce: ReturnType<typeof setTimeout> | undefined;
 
@@ -48,14 +56,21 @@ const hasInvite = computed(() => invite.value.trim().length > 0 && !needsSetupTo
 // The first account needs the token from the server log; the setup link fills it in.
 const needsSetupToken = computed(() => boot.value?.user_count === 0);
 
-const help = computed(() => {
-  const b = boot.value;
-  if (!b) return "";
-  if (b.user_count === 0) return t("auth.register.helpFirstAdmin");
-  if (b.has_registration_mode && b.registration_mode === "invite") return t("auth.register.helpInvite");
-  if (b.has_registration_mode && b.registration_mode === "open") return t("auth.register.helpOpen");
-  return t("auth.register.helpDefault");
-});
+const inviteModeHelp = computed(() =>
+  boot.value && boot.value.user_count > 0 && boot.value.has_registration_mode && boot.value.registration_mode === "invite" && !hasInvite.value
+    ? t("auth.register.helpInvite")
+    : "",
+);
+
+const passwordMissing = computed(() => Math.max(0, REGISTER_PASSWORD_MIN - password.value.length));
+const strengthBars = computed(() => (password.value ? Math.min(4, Math.ceil((password.value.length * 4) / 14)) : 0));
+const canSubmit = computed(
+  () =>
+    registerUsernameLengthOk(username.value) &&
+    usernameRemote.value !== "taken" &&
+    registerEmailFormatOk(email.value) &&
+    registerPasswordLengthOk(password.value),
+);
 
 const usernameFieldError = computed(() => {
   const u = username.value;
@@ -70,12 +85,6 @@ const emailFieldError = computed(() => {
   if (!attemptedSubmit.value && email.value.trim() === "") return "";
   if (email.value.trim() === "") return t("auth.register.validationEmailInvalid");
   if (!registerEmailFormatOk(email.value)) return t("auth.register.validationEmailInvalid");
-  return "";
-});
-
-const passwordFieldError = computed(() => {
-  if (!attemptedSubmit.value && password.value === "") return "";
-  if (!registerPasswordLengthOk(password.value)) return t("auth.register.validationPasswordLength");
   return "";
 });
 
@@ -119,6 +128,12 @@ onMounted(async () => {
     boot.value = await api<Bootstrap>("/api/bootstrap");
   } catch {
     boot.value = { user_count: 0, has_registration_mode: false, registration_mode: "" };
+  }
+  if (!hasInvite.value) return;
+  try {
+    inviteInfo.value = await api<InviteInfo>("/api/auth/invite?token=" + encodeURIComponent(invite.value.trim()));
+  } catch {
+    inviteInfo.value = null; // banner stays hidden; registering still reports a bad link
   }
 });
 
@@ -170,91 +185,83 @@ async function submit() {
 </script>
 
 <template>
-  <div class="fx-auth-shell min-h-full font-sans text-zinc-900 antialiased">
-    <AuthBackground />
-    <div class="relative z-[1] flex min-h-full flex-col">
-      <GuestNav />
-      <main class="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-lg flex-1 flex-col justify-center px-4 py-10 sm:px-6">
-        <div class="fx-auth-card">
-          <h1 class="fx-auth-title">{{ $t("auth.register.title") }}</h1>
-          <div v-if="!boot" class="fx-auth-help-skeleton" aria-hidden="true" />
-          <p v-else class="fx-auth-subtitle">{{ help }}</p>
-
-          <div v-if="hasInvite" class="fx-auth-invite-banner" role="status">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-            </svg>
-            <span>{{ $t("auth.register.inviteNotice") }}</span>
-          </div>
-
-          <FxAlert v-if="err" id="register-error" size="lg" class="mt-4">{{ err }}</FxAlert>
-
-          <form
-            class="space-y-5"
-            :class="err || hasInvite || !boot ? 'mt-6' : 'mt-8'"
-            :aria-busy="submitting"
-            :aria-describedby="err ? 'register-error' : undefined"
-            @submit.prevent="submit"
-          >
-            <div>
-              <AuthFormInput
-                id="reg-user"
-                v-model="username"
-                icon="user"
-                :label="$t('auth.register.username')"
-                autocomplete="username"
-                :placeholder="$t('auth.register.usernamePlaceholder')"
-                :disabled="submitting"
-                :error-message="usernameFieldError"
-              />
-              <p v-if="showUsernameAvailable" class="fx-auth-username-available">{{ $t("auth.register.usernameAvailable") }}</p>
-              <p v-else-if="usernameRemote === 'checking' && registerUsernameLengthOk(username)" class="fx-auth-username-checking">
-                {{ $t("auth.register.checkingUsername") }}
-              </p>
-            </div>
-            <AuthFormInput
-              id="reg-email"
-              v-model="email"
-              icon="email"
-              :label="$t('auth.register.email')"
-              autocomplete="email"
-              :placeholder="$t('auth.register.emailPlaceholder')"
-              :disabled="submitting"
-              :error-message="emailFieldError"
-            />
-            <div>
-              <AuthFormInput
-                id="reg-pass"
-                v-model="password"
-                password
-                :label="$t('auth.register.password')"
-                autocomplete="new-password"
-                :placeholder="$t('auth.register.passwordPlaceholder')"
-                :disabled="submitting"
-                :error-message="passwordFieldError"
-              />
-              <p v-if="!passwordFieldError" class="fx-auth-password-hint">{{ $t("auth.register.passwordHint") }}</p>
-            </div>
-            <AuthFormInput
-              v-if="needsSetupToken"
-              id="reg-setup-token"
-              v-model="invite"
-              :label="$t('auth.register.setupToken')"
-              autocomplete="off"
-              :disabled="submitting"
-            />
-            <FxButton type="submit" size="lg" full-width :loading="submitting" :disabled="submitting">
-              {{ submitting ? $t("auth.register.submitting") : $t("auth.register.submit") }}
-            </FxButton>
-          </form>
-
-          <div class="fx-auth-card-divider" role="presentation" />
-          <p class="fx-auth-footer">
-            {{ $t("auth.register.footerPrompt") }}
-            <RouterLink to="/login" class="fx-auth-footer-link">{{ $t("auth.register.footerLink") }}</RouterLink>
-          </p>
+  <div class="min-h-screen flex items-center justify-center bg-bg text-ink font-sans" style="padding: 48px 16px">
+    <div style="width: 100%; max-width: 380px; display: flex; flex-direction: column; align-items: center; gap: 24px">
+      <FxLogo :size="52" />
+      <h1 class="h1" style="font-size: 24px; text-align: center">{{ $t("auth.register.title") }}</h1>
+      <form class="panel raised" style="width: 100%; overflow: hidden; display: flex; flex-direction: column" :aria-busy="submitting" @submit.prevent="submit">
+        <div
+          v-if="inviteInfo?.valid"
+          role="status"
+          style="display: flex; align-items: center; gap: 10px; padding: 12px 24px; background: var(--accent-soft); color: var(--accent-text); font-size: 14px"
+        >
+          <span class="av" style="width: 26px; height: 26px; font-size: 12px">{{ usernameInitial(inviteInfo.inviter ?? "") }}</span>
+          <span><strong style="font-weight: 650">{{ inviteInfo.inviter }}</strong> {{ $t("auth.register.inviteFrom", { left: inviteLeft }) }}</span>
         </div>
-      </main>
+        <div v-else-if="hasInvite && inviteInfo" role="alert" class="note" style="margin: 16px 24px 0; background: var(--danger-soft); color: var(--danger-text)">
+          {{ $t("auth.register.inviteInvalid") }}
+        </div>
+        <div style="padding: 20px; display: flex; flex-direction: column; gap: 16px">
+          <div v-if="err" role="alert" class="note" style="background: var(--danger-soft); color: var(--danger-text)">{{ err }}</div>
+          <div v-if="needsSetupToken" class="note">{{ $t("auth.register.helpFirstAdmin") }}</div>
+          <p v-else-if="inviteModeHelp" class="help">{{ inviteModeHelp }}</p>
+          <AuthFormInput
+            id="reg-user"
+            v-model="username"
+            :label="$t('auth.register.username')"
+            autocomplete="username"
+            :disabled="submitting"
+            :error-message="usernameFieldError"
+          >
+            <span
+              v-if="showUsernameAvailable"
+              style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--accent-text)"
+            >
+              <FxIcon name="check" :size="14" />{{ $t("auth.register.usernameAvailable") }}
+            </span>
+            <span v-else-if="usernameRemote === 'checking' && registerUsernameLengthOk(username)" class="mut" style="font-size: 13px">
+              {{ $t("auth.register.checkingUsername") }}
+            </span>
+          </AuthFormInput>
+          <AuthFormInput
+            id="reg-email"
+            v-model="email"
+            type="email"
+            :label="$t('auth.register.email')"
+            autocomplete="email"
+            :disabled="submitting"
+            :error-message="emailFieldError"
+          />
+          <AuthFormInput
+            id="reg-pass"
+            v-model="password"
+            password
+            :label="$t('auth.register.password')"
+            autocomplete="new-password"
+            :disabled="submitting"
+          >
+            <div aria-hidden="true" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px">
+              <span
+                v-for="n in 4"
+                :key="n"
+                style="height: 4px; border-radius: 2px"
+                :style="{ background: n <= strengthBars ? (passwordMissing ? 'var(--sun)' : 'var(--accent)') : 'var(--sunken)' }"
+              />
+            </div>
+            <span class="mut" style="font-size: 13px">
+              {{ passwordMissing ? $t("auth.register.passwordMissing", { n: passwordMissing }) : $t("auth.register.passwordHint") }}
+            </span>
+          </AuthFormInput>
+          <AuthFormInput v-if="needsSetupToken" id="reg-setup-token" v-model="invite" :label="$t('auth.register.setupToken')" autocomplete="off" :disabled="submitting" />
+          <button type="submit" class="btn pri lg" style="width: 100%; margin-top: 4px" :disabled="submitting || !canSubmit">
+            {{ submitting ? $t("auth.register.submitting") : $t("auth.register.submit") }}
+          </button>
+        </div>
+      </form>
+      <p class="help" style="text-align: center">
+        {{ $t("auth.register.footerPrompt") }}
+        <RouterLink to="/login" style="color: var(--accent-text); font-weight: 650">{{ $t("auth.register.footerLink") }}</RouterLink>
+      </p>
     </div>
   </div>
 </template>

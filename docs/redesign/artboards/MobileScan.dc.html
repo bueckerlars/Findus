@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Findus mobil Scannen</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/10e7ac11ab3913b95c22a7c8b37bec41">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="fx phone" style="background: #1E2523">
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: #2A3230"></div>
+  <div style="position: absolute; top: 52px; left: 16px; right: 16px; display: flex; align-items: center; gap: 10px">
+    <a href="MobileHome.dc.html" aria-label="Scanner schließen" style="width: 44px; height: 44px; flex: none; border-radius: 50%; background: rgba(10,16,15,0.72); color: #fff; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></a>
+    <button type="button" style="flex: 1; min-width: 0; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border: 0; border-radius: 22px; background: rgba(10,16,15,0.72); color: #fff; font-size: 14px; text-align: left; cursor: pointer">
+      <span style="color: #A9C2BC">Einräumen in</span><span style="font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Keller › Regal A</span>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="margin-left: auto; flex: none"><path d="M6 9l6 6 6-6"></path></svg>
+    </button>
+  </div>
+  <svg aria-hidden="true" style="position: absolute; top: 170px; left: 75px" width="240" height="240" viewBox="0 0 240 240" fill="none" stroke="#F7C948" stroke-width="5" stroke-linecap="round"><path d="M3 48V12a9 9 0 0 1 9-9h36M192 3h36a9 9 0 0 1 9 9v36M237 192v36a9 9 0 0 1-9 9h-36M48 237H12a9 9 0 0 1-9-9v-36"></path></svg>
+  <p style="position: absolute; top: 428px; left: 0; right: 0; margin: 0; text-align: center; font-size: 15px; color: #D5DDDB">QR-Code auf dem Etikett anvisieren</p>
+
+  <div role="dialog" aria-labelledby="hit" class="sheet">
+    <span class="grab" aria-hidden="true"></span>
+    <div style="display: flex; gap: 12px; align-items: center">
+      <span class="thumb c1" style="width: 56px; height: 56px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"></path><path d="M4 7.5l8 4.5 8-4.5M12 12v9"></path></svg></span>
+      <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px"><span id="hit" style="font-size: 17px; font-weight: 700">Verlängerungskabel 25 m</span><span class="mut">Liegt gerade in Garage › Regal B</span></span>
+      <span class="id">item-0312</span>
+    </div>
+    <button type="button" class="btn pri lg">Nach Regal A verschieben</button>
+    <div style="display: flex; gap: 8px"><a href="MobileItem.dc.html" class="btn" style="flex: 1; height: 46px">Artikel öffnen</a><button type="button" class="btn" style="flex: 1; height: 46px">Weiter scannen</button></div>
+    <div style="display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line-2)">
+      <span class="mut" style="font-size: 13px; font-weight: 600">In dieser Runde</span>
+      <span style="display: flex; align-items: center; gap: 10px; font-size: 14px"><span class="ic c4" style="width: 24px; height: 24px; border-radius: 6px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true" style="width: 13px; height: 13px"><path d="M5 12l5 5L19 7"></path></svg></span>Lichterkette außen, 20 m<span class="mut" style="margin-left: auto">verschoben</span></span>
+      <span style="display: flex; align-items: center; gap: 10px; font-size: 14px"><span class="ic" style="width: 24px; height: 24px; border-radius: 6px; background: var(--sun); color: var(--sun-ink)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true" style="width: 13px; height: 13px"><path d="M12 5v14M5 12h14"></path></svg></span>Freies Etikett 0507<span class="mut" style="margin-left: auto">neu angelegt</span></span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

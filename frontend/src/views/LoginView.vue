@@ -2,13 +2,10 @@
 import { ref } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
-import AuthBackground from "../components/AuthBackground.vue";
 import AuthFormInput from "../components/AuthFormInput.vue";
-import GuestNav from "../components/GuestNav.vue";
+import FxLogo from "../components/FxLogo.vue";
 import { postJson } from "../api";
 import { useSession } from "../session";
-import FxAlert from "../components/primitives/FxAlert.vue";
-import FxButton from "../components/primitives/FxButton.vue";
 
 const route = useRoute();
 const router = useRouter();
@@ -36,14 +33,10 @@ async function submit() {
   } catch (e) {
     const raw = e instanceof Error ? e.message : "";
     const norm = raw.trim().toLowerCase();
-    if (
-      norm === "unauthorized" ||
-      norm === "invalid credentials"
-    ) {
-      err.value = t("auth.login.invalidCredentials");
-    } else {
-      err.value = raw || t("common.signInFailed");
-    }
+    err.value =
+      norm === "unauthorized" || norm === "invalid credentials"
+        ? t("auth.login.invalidCredentials")
+        : raw || t("common.signInFailed");
   } finally {
     submitting.value = false;
   }
@@ -51,48 +44,34 @@ async function submit() {
 </script>
 
 <template>
-  <div class="fx-auth-shell min-h-full font-sans text-zinc-900 antialiased">
-    <AuthBackground />
-    <div class="relative z-[1] flex min-h-full flex-col">
-      <GuestNav />
-      <main class="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-lg flex-1 flex-col justify-center px-4 py-10 sm:px-6">
-        <div class="fx-auth-card">
-          <h1 class="fx-auth-title">{{ $t("auth.login.title") }}</h1>
-          <p class="fx-auth-subtitle">{{ $t("auth.login.subtitle") }}</p>
-
-          <FxAlert v-if="err" id="login-error" size="lg" class="mt-4">{{ err }}</FxAlert>
-
-          <form class="mt-8 space-y-5" :aria-busy="submitting" :aria-describedby="err ? 'login-error' : undefined" @submit.prevent="submit">
-            <AuthFormInput
-              id="username"
-              v-model="username"
-              icon="user"
-              :label="$t('auth.login.username')"
-              autocomplete="username"
-              :placeholder="$t('auth.login.usernamePlaceholder')"
-              :disabled="submitting"
-            />
-            <AuthFormInput
-              id="password"
-              v-model="password"
-              password
-              :label="$t('auth.login.password')"
-              autocomplete="current-password"
-              :placeholder="$t('auth.login.passwordMask')"
-              :disabled="submitting"
-            />
-            <FxButton type="submit" size="lg" full-width :loading="submitting" :disabled="submitting">
-              {{ submitting ? $t("auth.login.submitting") : $t("auth.login.submit") }}
-            </FxButton>
-          </form>
-
-          <div class="fx-auth-card-divider" role="presentation" />
-          <p class="fx-auth-footer">
-            {{ $t("auth.login.footerPrompt") }}
-            <RouterLink to="/register" class="fx-auth-footer-link">{{ $t("auth.login.footerLink") }}</RouterLink>
-          </p>
-        </div>
-      </main>
+  <div class="min-h-screen flex items-center justify-center bg-bg text-ink font-sans" style="padding: 48px 16px">
+    <div style="width: 100%; max-width: 380px; display: flex; flex-direction: column; align-items: center; gap: 24px">
+      <FxLogo :size="52" />
+      <h1 class="h1" style="font-size: 24px; text-align: center">{{ $t("auth.login.title") }}</h1>
+      <form
+        class="panel raised"
+        style="width: 100%; padding: 20px; display: flex; flex-direction: column; gap: 16px"
+        :aria-busy="submitting"
+        @submit.prevent="submit"
+      >
+        <div v-if="err" role="alert" class="note" style="background: var(--danger-soft); color: var(--danger-text)">{{ err }}</div>
+        <AuthFormInput id="username" v-model="username" :label="$t('auth.login.username')" autocomplete="username" :disabled="submitting" />
+        <AuthFormInput
+          id="password"
+          v-model="password"
+          password
+          :label="$t('auth.login.password')"
+          autocomplete="current-password"
+          :disabled="submitting"
+        />
+        <button type="submit" class="btn pri lg" style="width: 100%; margin-top: 4px" :disabled="submitting">
+          {{ submitting ? $t("auth.login.submitting") : $t("auth.login.submit") }}
+        </button>
+      </form>
+      <p class="help" style="text-align: center">
+        {{ $t("auth.login.footerPrompt") }}
+        <RouterLink to="/register" style="color: var(--accent-text); font-weight: 650">{{ $t("auth.login.footerLink") }}</RouterLink>
+      </p>
     </div>
   </div>
 </template>

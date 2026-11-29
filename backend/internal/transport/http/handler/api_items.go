@@ -3,13 +3,16 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
 	"findus/backend/internal/domain"
+	"findus/backend/internal/repository"
 	"findus/backend/internal/service"
 	"findus/backend/internal/transport/http/middleware"
 )
@@ -35,14 +38,168 @@ func (s *Server) itemsAsListRows(ctx context.Context, items []domain.Item) []ite
 	return out
 }
 
+type itemListLabel struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Color string `json:"color"`
+}
+
+// itemListEntry is an itemListRow plus the fields the items table needs without further requests.
+type itemListEntry struct {
+	itemListRow
+	Labels       []itemListLabel              `json:"labels"`
+	LocationPath []domain.LocationPathElement `json:"location_path"`
+	TemplateName string                       `json:"template_name"`
+	HasPhoto     bool                         `json:"has_photo"`
+}
+
+func (s *Server) itemListEntries(ctx context.Context, items []domain.Item) ([]itemListEntry, error) {
+	ids := make([]string, len(items))
+	locIDs := make([]string, len(items))
+	for i := range items {
+		ids[i], locIDs[i] = items[i].ID, items[i].LocationID
+	}
+	labels, err := s.Items.ListLabelsForItems(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	paths, err := s.Locs.PathsFor(ctx, locIDs)
+	if err != nil {
+		return nil, err
+	}
+	tpls, err := s.Inventory.ListItemTemplates(ctx)
+	if err != nil {
+		return nil, err
+	}
+	tplNames := make(map[string]string, len(tpls))
+	for _, t := range tpls {
+		tplNames[t.ID] = t.DisplayName
+	}
+	out := make([]itemListEntry, len(items))
+	for i := range items {
+		it := &items[i]
+		lbs := make([]itemListLabel, 0, len(labels[it.ID]))
+		for _, l := range labels[it.ID] {
+			lbs = append(lbs, itemListLabel{ID: l.ID, Name: l.Name, Color: l.Color})
+		}
+		path := paths[it.LocationID]
+		if path == nil {
+			path = []domain.LocationPathElement{}
+		}
+		name := tplNames[string(it.TemplateType)]
+		if name == "" {
+			name = string(it.TemplateType)
+		}
+		parts := make([]string, len(path))
+		for j, e := range path {
+			parts[j] = e.Name
+		}
+		out[i] = itemListEntry{
+			itemListRow: itemListRow{Item: *it, LocationName: strings.Join(parts, " / ")}, Labels: lbs, LocationPath: path, TemplateName: name,
+			HasPhoto: it.PhotoPath != nil && *it.PhotoPath != "",
+		}
+	}
+	return out, nil
+}
+
+// APIItemsList filters, sorts and pages the item list; see docs/routes.md for the query parameters.
 func (s *Server) APIItemsList(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	items, err := s.Items.ListAll(ctx, 500)
+	q := r.URL.Query()
+	f := repository.ItemFilter{
+		Query:      strings.TrimSpace(q.Get("q")),
+		LocationID: strings.TrimSpace(q.Get("location_id")),
+		Recursive:  q.Get("recursive") == "1",
+		Template:   strings.TrimSpace(q.Get("template")),
+		Sort:       q.Get("sort"),
+	}
+	for _, l := range q["label"] {
+		if l = strings.TrimSpace(l); l != "" {
+			f.LabelIDs = append(f.LabelIDs, l)
+		}
+	}
+	switch q.Get("has_photo") {
+	case "":
+	case "1", "0":
+		b := q.Get("has_photo") == "1"
+		f.HasPhoto = &b
+	default:
+		s.writeJSONError(w, http.StatusBadRequest, "has_photo must be 1 or 0")
+		return
+	}
+	if v := q.Get("updated_since"); v != "" {
+		// RFC3339 instant, or a whole number of days back from now.
+		if days, err := strconv.Atoi(v); err == nil && days >= 0 {
+			t := time.Now().UTC().AddDate(0, 0, -days)
+			f.UpdatedSince = &t
+		} else if t, err := time.Parse(time.RFC3339, v); err == nil {
+			f.UpdatedSince = &t
+		} else {
+			s.writeJSONError(w, http.StatusBadRequest, "updated_since must be RFC3339 or a number of days")
+			return
+		}
+	}
+	switch q.Get("order") {
+	case "", "asc":
+	case "desc":
+		f.Desc = true
+	default:
+		s.writeJSONError(w, http.StatusBadRequest, "order must be asc or desc")
+		return
+	}
+	for name, dst := range map[string]*int{"limit": &f.Limit, "offset": &f.Offset} {
+		if v := q.Get(name); v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 0 {
+				s.writeJSONError(w, http.StatusBadRequest, name+" must be a non-negative integer")
+				return
+			}
+			*dst = n
+		}
+	}
+	items, total, err := s.Items.ListFiltered(ctx, f)
+	if errors.Is(err, domain.ErrValidation) {
+		s.writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	if err != nil {
+		s.Log.Error("items list", "err", err)
+		s.writeJSONError(w, http.StatusInternalServerError, "server error")
+		return
+	}
+	entries, err := s.itemListEntries(ctx, items)
 	if err != nil {
 		s.writeJSONError(w, http.StatusInternalServerError, "server error")
 		return
 	}
-	s.writeJSON(w, http.StatusOK, map[string]any{"items": s.itemsAsListRows(ctx, items)})
+	s.writeJSON(w, http.StatusOK, map[string]any{"items": entries, "total": total, "limit": effectiveLimit(f.Limit), "offset": f.Offset})
+}
+
+func effectiveLimit(n int) int {
+	if n <= 0 {
+		return 100
+	}
+	return min(n, 500)
+}
+
+type apiItemsMoveReq struct {
+	ItemIDs    []string `json:"item_ids"`
+	LocationID string   `json:"location_id"`
+}
+
+// APIItemsMove moves many items to one location; unknown item ids come back as per-item failures.
+func (s *Server) APIItemsMove(w http.ResponseWriter, r *http.Request) {
+	var req apiItemsMoveReq
+	if err := readJSON(r, &req); err != nil {
+		s.writeJSONError(w, http.StatusBadRequest, "invalid json")
+		return
+	}
+	moved, failures, err := s.Inventory.MoveItems(r.Context(), req.ItemIDs, req.LocationID)
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	s.writeJSON(w, http.StatusOK, map[string]any{"moved": moved, "failures": failures})
 }
 
 func (s *Server) APIItemNew(w http.ResponseWriter, r *http.Request) {
@@ -268,7 +425,8 @@ func (s *Server) APIItemUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	tplID := strings.TrimSpace(r.FormValue("template_type"))
-	if _, err := s.Inventory.GetItemTemplate(ctx, tplID); err != nil {
+	tpl, err := s.Inventory.GetItemTemplate(ctx, tplID)
+	if err != nil {
 		s.writeJSONError(w, http.StatusBadRequest, "Invalid template type.")
 		return
 	}
@@ -281,6 +439,25 @@ func (s *Server) APIItemUpdate(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.writeError(w, http.StatusBadRequest, err)
 		return
+	}
+	// Template fields arrive as named form fields (edit form) like on create; a caller that sends
+	// everything as add_k/add_v pairs (label picker) sends none of them and is left as is.
+	form := make(map[string]string)
+	for _, f := range tpl.Fields {
+		if v, ok := r.Form[f.Key]; ok && len(v) > 0 {
+			form[f.Key] = v[0]
+		}
+	}
+	if len(form) > 0 {
+		td, err := domain.NormalizeTemplateDataFromFields(tpl.Fields, form)
+		if err != nil {
+			s.writeError(w, http.StatusBadRequest, err)
+			return
+		}
+		if add, err = service.MergeTemplateIntoAdditional(add, td); err != nil {
+			s.writeError(w, http.StatusBadRequest, err)
+			return
+		}
 	}
 	labelIDs := parseLabelIDs(r)
 	emptyTD := json.RawMessage(`{}`)
@@ -299,6 +476,12 @@ func (s *Server) APIItemUpdate(w http.ResponseWriter, r *http.Request) {
 			it2.PhotoPath = &rel
 			it2.UpdatedAt = time.Now().UTC()
 			_ = s.Items.Update(ctx, it2)
+		}
+	} else if r.FormValue("remove_photo") == "1" && it2.PhotoPath != nil && domain.ValidID(id) {
+		it2.PhotoPath = nil
+		it2.UpdatedAt = time.Now().UTC()
+		if err := s.Items.Update(ctx, it2); err == nil {
+			_ = os.Remove(filepath.Join(s.Config.DataDir, "images", id+".webp"))
 		}
 	}
 	s.writeJSON(w, http.StatusOK, map[string]string{"next": "/items/" + id})
@@ -365,6 +548,7 @@ type apiLabelRow struct {
 	Label                domain.Label `json:"label"`
 	ChipHref             string       `json:"chip_href"`
 	DefaultTemplateTitle string       `json:"default_template_title,omitempty"`
+	ItemCount            int64        `json:"item_count"`
 }
 
 func (s *Server) APILabelsList(w http.ResponseWriter, r *http.Request) {
@@ -380,12 +564,18 @@ func (s *Server) APILabelsList(w http.ResponseWriter, r *http.Request) {
 	for _, t := range tpls {
 		titles[t.ID] = t.DisplayName
 	}
+	counts, err := s.Labels.ItemCounts(ctx)
+	if err != nil {
+		s.writeJSONError(w, http.StatusInternalServerError, "server error")
+		return
+	}
 	rows := s.labelRows(canEdit, list, titles)
 	out := make([]apiLabelRow, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, apiLabelRow{
 			Label: row.LB, ChipHref: row.ChipHref,
 			DefaultTemplateTitle: row.DefaultTemplateTitle,
+			ItemCount:            counts[row.LB.ID],
 		})
 	}
 	s.writeJSON(w, http.StatusOK, map[string]any{"label_rows": out})

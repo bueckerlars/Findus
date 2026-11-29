@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Findus Vorlage und Gruppe</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/10e7ac11ab3913b95c22a7c8b37bec41">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0} .fr{display:grid;grid-template-columns:28px minmax(0,2fr) minmax(0,1.4fr) minmax(0,1.2fr) 40px;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line-2)}</style>
+</helmet>
+<div class="fx" style="width: 1280px; height: 1000px; padding: 48px; background: var(--sunken); display: flex; gap: 40px; align-items: flex-start">
+
+  <form role="dialog" aria-labelledby="v1" class="dlg" style="flex: 3 1 0; max-width: none">
+    <div class="dlg-h"><h2 id="v1" class="h3">Vorlage bearbeiten</h2><button type="button" class="btn ghost icon" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+    <div class="dlg-b">
+      <div class="field"><label for="vn">Name</label><input id="vn" class="inp" value="Elektrowerkzeug"></div>
+      <div>
+        <div class="fr" style="border-top: 0; font-size: 13px; font-weight: 600; color: var(--muted)"><span></span><span>Bezeichnung</span><span>Schlüssel</span><span>Art</span><span></span></div>
+        <div class="fr"><svg width="16" height="16" viewBox="0 0 24 24" fill="#9A9DA3" aria-hidden="true"><circle cx="9" cy="6" r="1.6"></circle><circle cx="15" cy="6" r="1.6"></circle><circle cx="9" cy="12" r="1.6"></circle><circle cx="15" cy="12" r="1.6"></circle><circle cx="9" cy="18" r="1.6"></circle><circle cx="15" cy="18" r="1.6"></circle></svg><input class="inp" aria-label="Bezeichnung" value="Hersteller"><input class="inp mono" aria-label="Schlüssel" value="manufacturer" style="font-size: 13px"><select class="inp" aria-label="Art"><option>Auswahl</option><option>Text</option></select><button type="button" class="btn ghost icon" aria-label="Hersteller entfernen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+        <div style="margin: 0 0 10px 38px; padding: 12px 14px; background: var(--surface-2); border-radius: 8px; display: flex; flex-direction: column; gap: 8px">
+          <span class="flabel" style="font-size: 13px">Auswahlwerte</span>
+          <div style="display: flex; flex-wrap: wrap; gap: 6px"><span class="lbl">Makita</span><span class="lbl">Bosch</span><span class="lbl">Metabo</span><span class="lbl">Festool</span><input class="inp" aria-label="Wert hinzufügen" placeholder="Wert hinzufügen" style="width: 160px; height: 28px; font-size: 14px"></div>
+        </div>
+        <div class="fr"><svg width="16" height="16" viewBox="0 0 24 24" fill="#9A9DA3" aria-hidden="true"><circle cx="9" cy="6" r="1.6"></circle><circle cx="15" cy="6" r="1.6"></circle><circle cx="9" cy="12" r="1.6"></circle><circle cx="15" cy="12" r="1.6"></circle><circle cx="9" cy="18" r="1.6"></circle><circle cx="15" cy="18" r="1.6"></circle></svg><input class="inp" aria-label="Bezeichnung" value="Seriennummer"><input class="inp mono" aria-label="Schlüssel" value="serial" style="font-size: 13px"><select class="inp" aria-label="Art"><option>Text</option></select><button type="button" class="btn ghost icon" aria-label="Seriennummer entfernen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+        <div style="margin: 0 0 10px 38px; padding: 12px 14px; background: var(--surface-2); border-radius: 8px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+          <div class="field" style="grid-column: span 3"><label for="rx" style="font-size: 13px">Muster (regulärer Ausdruck, optional)</label><input id="rx" class="inp mono" value="^[0-9]{7}[A-Z]$" style="font-size: 13px"></div>
+          <div class="field"><label for="mn" style="font-size: 13px">Zahl von</label><input id="mn" class="inp" placeholder="–"></div>
+          <div class="field"><label for="mx" style="font-size: 13px">Zahl bis</label><input id="mx" class="inp" placeholder="–"></div>
+        </div>
+        <div class="fr"><svg width="16" height="16" viewBox="0 0 24 24" fill="#9A9DA3" aria-hidden="true"><circle cx="9" cy="6" r="1.6"></circle><circle cx="15" cy="6" r="1.6"></circle><circle cx="9" cy="12" r="1.6"></circle><circle cx="15" cy="12" r="1.6"></circle><circle cx="9" cy="18" r="1.6"></circle><circle cx="15" cy="18" r="1.6"></circle></svg><input class="inp" aria-label="Bezeichnung" value="Garantie (Jahre)"><input class="inp mono err" aria-label="Schlüssel" value="serial" style="font-size: 13px"><select class="inp" aria-label="Art"><option>Text</option></select><button type="button" class="btn ghost icon" aria-label="Garantie entfernen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+        <p class="ferr" style="margin: -2px 0 8px 38px">Schlüssel „serial“ gibt es schon.</p>
+        <button type="button" class="btn ghost sm">+ Feld hinzufügen</button>
+      </div>
+      <p class="help">Der Schlüssel landet im Export und in der Suche. Klein, ohne Leerzeichen.</p>
+    </div>
+    <div class="dlg-f" style="justify-content: space-between"><button type="button" class="btn ghost" style="color: var(--danger-text)">Vorlage löschen</button><span style="display: flex; gap: 8px"><button type="button" class="btn ghost">Abbrechen</button><button type="submit" class="btn pri" disabled>Speichern</button></span></div>
+  </form>
+
+  <form role="dialog" aria-labelledby="g1" class="dlg" style="flex: 2 1 0; max-width: none">
+    <div class="dlg-h"><h2 id="g1" class="h3">Gruppe „Familie“</h2><button type="button" class="btn ghost icon" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+    <div class="dlg-b">
+      <div class="field"><label for="gn">Name</label><input id="gn" class="inp" value="Familie"></div>
+      <div style="display: flex; flex-direction: column">
+        <span class="flabel" style="margin-bottom: 4px">Darf bearbeiten</span>
+        <span class="help" style="margin-bottom: 8px">Ansehen dürfen alle Mitglieder alles.</span>
+        <div class="line" style="padding: 12px 0"><span style="flex: 1; font-weight: 500">Artikel</span><button type="button" class="tog" role="switch" aria-checked="true" aria-label="Artikel bearbeiten"></button></div>
+        <div class="line" style="padding: 12px 0; border-top: 1px solid var(--line-2)"><span style="flex: 1; font-weight: 500">Orte</span><button type="button" class="tog" role="switch" aria-checked="true" aria-label="Orte bearbeiten"></button></div>
+        <div class="line" style="padding: 12px 0; border-top: 1px solid var(--line-2)"><span style="flex: 1; font-weight: 500">Labels</span><button type="button" class="tog" role="switch" aria-checked="true" aria-label="Labels bearbeiten"></button></div>
+      </div>
+      <div class="field"><span class="flabel">Mitglieder</span>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px"><span class="lbl">jana</span><span class="lbl">mia (eingeladen)</span><button type="button" class="chip add" style="height: 28px">+ Person</button></div>
+      </div>
+    </div>
+    <div class="dlg-f"><button type="button" class="btn ghost">Abbrechen</button><button type="submit" class="btn pri">Speichern</button></div>
+  </form>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

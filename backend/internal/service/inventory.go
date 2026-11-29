@@ -26,10 +26,14 @@ type Inventory struct {
 	AttachmentPostProcessor AttachmentPostProcessor
 }
 
-func (s *Inventory) CreateLocation(ctx context.Context, name, description string, parentID *string) (*domain.Location, error) {
+func (s *Inventory) CreateLocation(ctx context.Context, name, description, icon string, parentID *string) (*domain.Location, error) {
 	name = trim(name, 1, 200)
 	if name == "" {
 		return nil, fmt.Errorf("%w: name", domain.ErrValidation)
+	}
+	icon, err := domain.NormalizeLocationIcon(icon)
+	if err != nil {
+		return nil, err
 	}
 	if parentID != nil && *parentID != "" {
 		if _, err := s.Locations.GetByID(ctx, *parentID); err != nil {
@@ -44,6 +48,7 @@ func (s *Inventory) CreateLocation(ctx context.Context, name, description string
 		Name:        name,
 		ParentID:    parentID,
 		Description: trim(description, 0, 2000),
+		Icon:        icon,
 		QRToken:     newID(),
 		CreatedAt:   now,
 		UpdatedAt:   now,
@@ -54,7 +59,8 @@ func (s *Inventory) CreateLocation(ctx context.Context, name, description string
 	return loc, nil
 }
 
-func (s *Inventory) UpdateLocation(ctx context.Context, id, name, description string, parentID *string) (*domain.Location, error) {
+// UpdateLocation sets name, description and parent; a nil icon keeps the current one, "" resets it to the default.
+func (s *Inventory) UpdateLocation(ctx context.Context, id, name, description string, icon *string, parentID *string) (*domain.Location, error) {
 	l, err := s.Locations.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
@@ -62,6 +68,11 @@ func (s *Inventory) UpdateLocation(ctx context.Context, id, name, description st
 	name = trim(name, 1, 200)
 	if name == "" {
 		return nil, fmt.Errorf("%w: name", domain.ErrValidation)
+	}
+	if icon != nil {
+		if l.Icon, err = domain.NormalizeLocationIcon(*icon); err != nil {
+			return nil, err
+		}
 	}
 	if parentID != nil && *parentID == id {
 		return nil, fmt.Errorf("%w: parent", domain.ErrValidation)
@@ -286,6 +297,55 @@ func (s *Inventory) MoveItem(ctx context.Context, id, locationID string) error {
 		return err
 	}
 	return s.refreshItemSearchDenorm(ctx, it.ID)
+}
+
+// MoveFailure names an item a bulk move could not handle.
+type MoveFailure struct {
+	ItemID string `json:"item_id"`
+	Error  string `json:"error"`
+}
+
+const maxBulkMove = 500
+
+// MoveItems moves many items into one location in a single transaction. An unknown location fails the
+// whole call; unknown item ids are reported per item and do not stop the others.
+func (s *Inventory) MoveItems(ctx context.Context, ids []string, locationID string) (int, []MoveFailure, error) {
+	seen := make(map[string]bool, len(ids))
+	uniq := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if id = strings.TrimSpace(id); id != "" && !seen[id] {
+			seen[id] = true
+			uniq = append(uniq, id)
+		}
+	}
+	if len(uniq) == 0 || len(uniq) > maxBulkMove {
+		return 0, nil, fmt.Errorf("%w: item_ids", domain.ErrValidation)
+	}
+	if _, err := s.Locations.GetByID(ctx, locationID); err != nil {
+		return 0, nil, err
+	}
+	missing, err := s.Items.MoveMany(ctx, uniq, locationID, time.Now().UTC())
+	if err != nil {
+		return 0, nil, err
+	}
+	gone := make(map[string]bool, len(missing))
+	failures := make([]MoveFailure, 0, len(missing))
+	for _, id := range missing {
+		gone[id] = true
+		failures = append(failures, MoveFailure{ItemID: id, Error: domain.ErrNotFound.Error()})
+	}
+	moved := 0
+	for _, id := range uniq {
+		if gone[id] {
+			continue
+		}
+		moved++
+		// The move is committed; a stale search column must not turn it into a failure.
+		if err := s.refreshItemSearchDenorm(ctx, id); err != nil {
+			failures = append(failures, MoveFailure{ItemID: id, Error: "moved, search index refresh failed"})
+		}
+	}
+	return moved, failures, nil
 }
 
 func (s *Inventory) DeleteItem(ctx context.Context, id string) error {

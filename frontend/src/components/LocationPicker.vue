@@ -13,6 +13,8 @@ const props = defineProps<{
   disableSubtree?: boolean;
   /** Adds a first entry with this label and an empty value, e.g. "Top level". */
   noneLabel?: string;
+  /** Design row: shows the path with " › " and this text (e.g. "Ändern") instead of a chevron. */
+  changeLabel?: string;
 }>();
 const emit = defineEmits<{ "update:modelValue": [string] }>();
 
@@ -29,7 +31,7 @@ const expanded = ref(new Set<string>());
 
 const selectedPath = computed(() => {
   if (!props.modelValue) return props.noneLabel ?? "";
-  return locationChain(tree.value, props.modelValue).map((n) => n.Name).join(" / ");
+  return locationChain(tree.value, props.modelValue).map((n) => n.Name).join(props.changeLabel ? " › " : " / ");
 });
 const searching = computed(() => query.value.trim() !== "");
 const rows = computed(() => locationRows(tree.value, expanded.value, query.value));
@@ -121,7 +123,8 @@ onUnmounted(unlisten);
       <span :id="valueId" class="min-w-0 break-words" :class="selectedPath ? '' : 'text-zinc-400'">
         {{ selectedPath || $t("locationPicker.placeholder") }}
       </span>
-      <FxSvg name="chevronDown" class="h-4 w-4 shrink-0 text-zinc-400 transition-transform" :class="open ? 'rotate-180' : ''" />
+      <span v-if="changeLabel" class="mut shrink-0">{{ changeLabel }}</span>
+      <FxSvg v-else name="chevronDown" class="h-4 w-4 shrink-0 text-zinc-400 transition-transform" :class="open ? 'rotate-180' : ''" />
     </button>
 
     <!-- In the page flow, not floating, so the modal's scroll area cannot clip it. -->
