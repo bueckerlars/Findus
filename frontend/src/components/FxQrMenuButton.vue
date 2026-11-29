@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import FxSvg from "./FxSvg.vue";
+import NiimbotPrintModal from "./NiimbotPrintModal.vue";
 
 const { t } = useI18n();
 
@@ -11,10 +12,14 @@ const props = withDefaults(
     /** Sanitized for `findus-{base}-qr.png` download filename. */
     downloadName?: string;
     hint?: string;
+    /** Text printed next to the QR code on a NIIMBOT label. */
+    labelTitle: string;
+    labelSubtitle?: string;
   }>(),
   {
     downloadName: "",
     hint: "",
+    labelSubtitle: "",
   },
 );
 
@@ -24,6 +29,16 @@ const emit = defineEmits<{
 }>();
 
 const open = ref(false);
+const printingLabel = ref(false);
+
+async function loadLabel() {
+  return [{ qrUrl: `${props.pngUrl}?px=1`, title: props.labelTitle, subtitle: props.labelSubtitle }];
+}
+
+function openPrint() {
+  close();
+  printingLabel.value = true;
+}
 const root = ref<HTMLElement | null>(null);
 const triggerRef = ref<HTMLButtonElement | null>(null);
 const panelRef = ref<HTMLElement | null>(null);
@@ -168,6 +183,8 @@ defineExpose({ close });
         <img :src="pngUrl" width="200" height="200" alt="" class="h-48 w-48 max-w-full object-contain" />
       </div>
       <button type="button" class="fx-btn-primary mt-4 w-full text-sm" @click="downloadPng">{{ t("qr.downloadPng") }}</button>
+      <button type="button" class="fx-btn-secondary mt-2 w-full text-sm" @click="openPrint">{{ t("niimbot.printButton") }}</button>
     </div>
   </Teleport>
+  <NiimbotPrintModal v-if="printingLabel" :load="loadLabel" @close="printingLabel = false" />
 </template>

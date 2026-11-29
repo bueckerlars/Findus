@@ -31,23 +31,12 @@ type LabelPDFOutput struct {
 }
 
 func (g *LabelPDFGenerator) Generate(ctx context.Context, in LabelPDFInput) (LabelPDFOutput, error) {
-	pol := in.Policy.Normalize()
-	if pol.Kind != domain.ItemIDKindSequential {
-		return LabelPDFOutput{}, fmt.Errorf("%w: kind", domain.ErrValidation)
-	}
-	if in.From < 1 || in.To < 1 || in.From > in.To {
-		return LabelPDFOutput{}, fmt.Errorf("%w: invalid range", domain.ErrValidation)
-	}
-	limit := g.MaxBatch
-	if limit < 1 {
-		limit = DefaultLabelBatchLimit
-	}
-	count := in.To - in.From + 1
-	if count > limit {
-		return LabelPDFOutput{}, fmt.Errorf("%w: range too large (max %d)", domain.ErrValidation, limit)
+	layout, err := computeLabelLayout(in.Sheet)
+	if err != nil {
+		return LabelPDFOutput{}, err
 	}
 
-	layout, err := computeLabelLayout(in.Sheet)
+	labels, err := g.Reserve(ctx, in.From, in.To, in.Policy)
 	if err != nil {
 		return LabelPDFOutput{}, err
 	}
@@ -58,22 +47,17 @@ func (g *LabelPDFGenerator) Generate(ctx context.Context, in LabelPDFInput) (Lab
 	}
 	defer os.RemoveAll(tmpDir)
 
-	contents := make([]labelContent, 0, count)
-	for seq := in.From; seq <= in.To; seq++ {
-		itemID := domain.FormatSequentialID(pol.Prefix, pol.Width, seq)
-		token, err := g.reserveOrLoadToken(ctx, itemID)
+	contents := make([]labelContent, 0, len(labels))
+	for i, label := range labels {
+		png, err := g.QR.PNG(label.Token)
 		if err != nil {
 			return LabelPDFOutput{}, err
 		}
-		png, err := g.QR.PNG(token)
-		if err != nil {
-			return LabelPDFOutput{}, err
-		}
-		qrPath := filepath.Join(tmpDir, fmt.Sprintf("qr-%d.png", seq))
+		qrPath := filepath.Join(tmpDir, fmt.Sprintf("qr-%d.png", i))
 		if err := os.WriteFile(qrPath, png, 0o644); err != nil {
 			return LabelPDFOutput{}, err
 		}
-		contents = append(contents, labelContent{QRPath: qrPath, PrimaryText: itemID})
+		contents = append(contents, labelContent{QRPath: qrPath, PrimaryText: label.ItemID})
 	}
 
 	pdfBytes, err := renderLabelsPDF(contents, layout)
@@ -84,6 +68,41 @@ func (g *LabelPDFGenerator) Generate(ctx context.Context, in LabelPDFInput) (Lab
 		Filename: fmt.Sprintf("labels-%d-%d.pdf", in.From, in.To),
 		PDF:      pdfBytes,
 	}, nil
+}
+
+// ReservedItemLabel is a future item ID together with the QR token reserved for it.
+type ReservedItemLabel struct {
+	ItemID string
+	Token  string
+}
+
+// Reserve validates the range and returns the stable QR token of every item ID in it.
+func (g *LabelPDFGenerator) Reserve(ctx context.Context, from, to int64, policy domain.ItemIDPolicy) ([]ReservedItemLabel, error) {
+	pol := policy.Normalize()
+	if pol.Kind != domain.ItemIDKindSequential {
+		return nil, fmt.Errorf("%w: kind", domain.ErrValidation)
+	}
+	if from < 1 || to < 1 || from > to {
+		return nil, fmt.Errorf("%w: invalid range", domain.ErrValidation)
+	}
+	limit := g.MaxBatch
+	if limit < 1 {
+		limit = DefaultLabelBatchLimit
+	}
+	// to-from cannot overflow here, unlike to-from+1.
+	if to-from >= limit {
+		return nil, fmt.Errorf("%w: range too large (max %d)", domain.ErrValidation, limit)
+	}
+	labels := make([]ReservedItemLabel, 0, to-from+1)
+	for i := int64(0); i <= to-from; i++ {
+		itemID := domain.FormatSequentialID(pol.Prefix, pol.Width, from+i)
+		token, err := g.reserveOrLoadToken(ctx, itemID)
+		if err != nil {
+			return nil, err
+		}
+		labels = append(labels, ReservedItemLabel{ItemID: itemID, Token: token})
+	}
+	return labels, nil
 }
 
 func (g *LabelPDFGenerator) reserveOrLoadToken(ctx context.Context, itemID string) (string, error) {

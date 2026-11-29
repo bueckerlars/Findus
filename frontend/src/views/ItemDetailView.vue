@@ -706,6 +706,8 @@ async function deleteAttachment(a: ItemAttachment) {
                 ref="qrMenuBtn"
                 :png-url="qrPngUrl"
                 :download-name="item?.Name"
+                :label-title="item.Name"
+                :label-subtitle="item.ID"
                 :hint="$t('itemDetail.qrHint')"
                 @open="labelAddMenuOpen = false"
               />
