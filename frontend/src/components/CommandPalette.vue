@@ -3,7 +3,9 @@ import { ref, computed, onMounted, onUnmounted, watch, nextTick, useId } from "v
 import { useRoute, useRouter } from "vue-router";
 import { api, postJson } from "../api";
 import { useSession } from "../session";
-import FxSvg from "./FxSvg.vue";
+import FxSvg, { type FxIconName } from "./FxSvg.vue";
+import FxIcon from "./FxIcon.vue";
+import PlaceIcon from "./PlaceIcon.vue";
 import { useCreateModals } from "../composables/useCreateModals";
 import { useItemDetailCommandHandlers } from "../composables/useItemDetailCommandBridge";
 import { useLocationDetailCommandHandlers } from "../composables/useLocationDetailCommandBridge";
@@ -11,6 +13,11 @@ import { useI18n } from "vue-i18n";
 import { buildContextCommands } from "./commandPaletteContext";
 import { allLocalesSearchBlob } from "../utils/commandPaletteAllLocaleKeywords";
 import { confirmAlert } from "../composables/useAlertDialog";
+import { commandPaletteRequests } from "../composables/useCommandPalette";
+import { toast } from "../composables/useToast";
+import { useTheme } from "../composables/useTheme";
+import MoveDialog from "./MoveDialog.vue";
+import { colorClass } from "../utils/colorClass";
 import { PERM_ITEMS_WRITE, PERM_LABELS_WRITE, PERM_LOCATIONS_WRITE } from "../permissions";
 
 /** Static palette rows: match query against every loaded UI language (labels stay current locale). */
@@ -31,6 +38,7 @@ const router = useRouter();
 const route = useRoute();
 const { t, locale } = useI18n();
 const { isAdmin, can } = useSession();
+const { isDark, toggleDark } = useTheme();
 const canEditItems = computed(() => can(PERM_ITEMS_WRITE));
 const canEditLocations = computed(() => can(PERM_LOCATIONS_WRITE));
 const canEditLabels = computed(() => can(PERM_LABELS_WRITE));
@@ -43,7 +51,16 @@ const inputEl = ref<HTMLInputElement | null>(null);
 const triggerBtn = ref<HTMLButtonElement | null>(null);
 const q = ref("");
 const selectedIdx = ref(0);
+type SearchLoc = { id: string; name: string; icon?: string; path: string; item_count: number };
 const searchItems = ref<{ id: string; name: string; location_name: string }[]>([]);
+const searchLocs = ref<SearchLoc[]>([]);
+const moveTarget = ref<{ id: string; name: string } | null>(null);
+/** A leading ">" limits the list to commands (no search). */
+const cmdOnly = computed(() => q.value.trimStart().startsWith(">"));
+function cmdText(query: string) {
+  const s = query.trimStart();
+  return s.startsWith(">") ? s.slice(1) : query;
+}
 const showResultsWrap = ref(false);
 const commandSearchLoading = ref(false);
 let debounceTimer: ReturnType<typeof setTimeout>;
@@ -181,6 +198,32 @@ function toggleItemSearchActionsMenu() {
   itemSearchActionsOpen.value = true;
 }
 
+function runSearchHitMove() {
+  const x = itemSearchActionsTarget.value;
+  if (!x || !canEditItems.value) return;
+  const target = { ...x };
+  closeItemSearchActionsMenu();
+  void waitForCommandDialogClosed().then(() => {
+    moveTarget.value = target;
+  });
+}
+
+function runSearchHitPrint() {
+  const id = itemSearchActionsTarget.value?.id;
+  if (!id) return;
+  closeItemSearchActionsMenu();
+  goHref(`/items/${id}?print=1`);
+}
+
+function runSearchHitCopyId() {
+  const id = itemSearchActionsTarget.value?.id;
+  if (!id) return;
+  lastFocus = null;
+  void navigator.clipboard.writeText(id).catch(() => {});
+  closeItemSearchActionsMenu();
+  closePalette();
+}
+
 function runSearchHitEdit() {
   const id = itemSearchActionsTarget.value?.id;
   if (!id || !canEditItems.value) return;
@@ -235,12 +278,13 @@ function waitForCommandDialogClosed(): Promise<void> {
 
 async function runSearchHitDelete() {
   const id = itemSearchActionsTarget.value?.id;
+  const name = itemSearchActionsTarget.value?.name ?? "";
   if (!id || !canEditItems.value) return;
   await waitForCommandDialogClosed();
   const ok = await confirmAlert({
     title: t("itemDetail.deleteTitle"),
-    message: t("itemDetail.deleteMsg"),
-    confirmLabel: t("common.delete"),
+    message: t("itemDetail.deleteMsg", { name }),
+    confirmLabel: t("itemDetail.deleteConfirm"),
     variant: "danger",
   });
   if (!ok) return;
@@ -276,10 +320,7 @@ function openSearchHitEls(): HTMLButtonElement[] {
 
 function visibleItems(): HTMLElement[] {
   const a = staticItems().filter((el) => !el.classList.contains("hidden"));
-  const b = searchResultButtons();
-  const out: HTMLElement[] = [...a, ...b];
-  out.push(...openSearchHitEls());
-  return out;
+  return [...searchResultButtons(), ...openSearchHitEls(), ...a];
 }
 
 function syncGroupVisibility() {
@@ -291,7 +332,7 @@ function syncGroupVisibility() {
 }
 
 function filterStatic(query: string) {
-  const nq = norm(query);
+  const nq = norm(cmdText(query));
   staticItems().forEach((el) => {
     const kw = (el.getAttribute("data-keywords") || "") + " " + (el.textContent || "");
     if (!nq) {
@@ -329,10 +370,11 @@ function clampSelection() {
   setActive(items);
 }
 
-function renderSearchItems(items: { id: string; name: string; location_name: string }[], query: string) {
+function renderSearchItems(items: { id: string; name: string; location_name: string }[], query: string, locs: SearchLoc[] = []) {
   searchItems.value = items;
+  searchLocs.value = locs;
   const hasQ = norm(query).length > 0;
-  showResultsWrap.value = items.length > 0 || hasQ;
+  showResultsWrap.value = !cmdOnly.value && (items.length > 0 || locs.length > 0 || hasQ);
   selectedIdx.value = 0;
   nextTick(() => clampSelection());
 }
@@ -340,10 +382,11 @@ function renderSearchItems(items: { id: string; name: string; location_name: str
 async function runSearch(query: string) {
   if (fetchAbort) fetchAbort.abort();
   const nq = norm(query);
-  if (!nq) {
+  if (!nq || cmdOnly.value) {
     searchReq++;
     commandSearchLoading.value = false;
     searchItems.value = [];
+    searchLocs.value = [];
     showResultsWrap.value = false;
     filterStatic("");
     clampSelection();
@@ -353,14 +396,14 @@ async function runSearch(query: string) {
   commandSearchLoading.value = true;
   fetchAbort = new AbortController();
   try {
-    const data = await api<{ items: { id: string; name: string; location_name: string }[] }>(
+    const data = await api<{ items: { id: string; name: string; location_name: string }[]; locations?: SearchLoc[] }>(
       "/api/command-search?q=" + encodeURIComponent(query.trim()),
       { signal: fetchAbort.signal },
     );
     if (myReq !== searchReq) return;
     const items = data?.items || [];
     filterStatic(query);
-    renderSearchItems(items, query);
+    renderSearchItems(items, query, data?.locations || []);
     clampSelection();
   } catch (e) {
     if ((e as Error).name === "AbortError") return;
@@ -393,6 +436,7 @@ function openPalette() {
   commandSearchLoading.value = false;
   filterStatic("");
   searchItems.value = [];
+  searchLocs.value = [];
   showResultsWrap.value = false;
   selectedIdx.value = 0;
   nextTick(() => {
@@ -529,6 +573,11 @@ function runCmdAction(action: string) {
     if (d?.open) d.addEventListener("close", () => nextTick(run), { once: true });
     else nextTick(run);
     closePalette();
+    return;
+  }
+  if (action === "theme:toggle") {
+    closePalette();
+    void toggleDark().catch(() => toast.error(t("common.saveFailed")));
     return;
   }
   closePalette();
@@ -677,6 +726,11 @@ function onDialogClose() {
   }
 }
 
+function input_atEnd() {
+  const el = inputEl.value;
+  return !!el && el.selectionStart === el.value.length && el.selectionEnd === el.value.length;
+}
+
 function onInputKeydown(e: KeyboardEvent) {
   if (e.key === "ArrowDown") {
     e.preventDefault();
@@ -691,6 +745,9 @@ function onInputKeydown(e: KeyboardEvent) {
   } else if (e.key === "Enter") {
     e.preventDefault();
     activateSelected();
+  } else if (e.key === "ArrowRight" && getSelectedSearchHitEl() && input_atEnd()) {
+    e.preventDefault();
+    toggleItemSearchActionsMenu();
   }
 }
 
@@ -721,6 +778,7 @@ function onBodyMousemove(e: MouseEvent) {
 onMounted(() => {
   document.addEventListener("keydown", onGlobalKeydown, true);
 });
+watch(commandPaletteRequests, () => openPalette());
 onUnmounted(() => {
   document.removeEventListener("keydown", onGlobalKeydown, true);
   detachItemSearchActionsListeners();
@@ -751,7 +809,7 @@ const openSearchQText = computed(() =>
 );
 
 const inputPlaceholder = computed(() =>
-  route.path === "/search" ? t("cpUi.placeholderFilter") : t("cpUi.placeholderSearch"),
+  route.path === "/items" ? t("cpUi.placeholderFilter") : t("cpUi.placeholderSearch"),
 );
 
 const contextCommands = computed(() => {
@@ -797,7 +855,7 @@ const createCommandOrder = computed((): CreateKind[] => {
   if (path === "/items" || path.startsWith("/items/")) {
     return ["item", "location", "label"];
   }
-  if (path === "/labels" || path.startsWith("/labels/")) {
+  if (path.startsWith("/settings/labels")) {
     return ["label", "item", "location"];
   }
   return DEFAULT_CREATE_ORDER;
@@ -817,55 +875,128 @@ const createCommands = computed(() =>
     }),
 );
 
-const footerHintsLine = computed(() =>
-  t("cpUi.footerHints", { mod: modLabel.value, act: itemActionsChordLabel.value }),
-);
+type GoRow = { href: string; icon: FxIconName; kw: string; label: string };
+const goRows = computed((): GoRow[] => [
+  { href: "/", icon: "home", kw: GO_TO_CMD_KW.home, label: t("cpUi.goHome") },
+  { href: "/locations", icon: "mapPin", kw: GO_TO_CMD_KW.locations, label: t("cpUi.goLocations") },
+  { href: "/items", icon: "cube", kw: GO_TO_CMD_KW.items, label: t("cpUi.goItems") },
+  { href: "/settings/labels", icon: "tag", kw: GO_TO_CMD_KW.labels, label: t("cpUi.goLabels") },
+  { href: "/items?q=", icon: "magnifyingGlass", kw: GO_TO_CMD_KW.search, label: t("cpUi.goSearch") },
+  ...(isAdmin.value
+    ? ([
+        { href: "/settings/members", icon: "users", kw: GO_TO_CMD_KW.adminUsers, label: t("cpUi.goAdminUsers") },
+        { href: "/settings/general", icon: "gear", kw: GO_TO_CMD_KW.adminSettings, label: t("cpUi.goAdminSettings") },
+        { href: "/settings/templates", icon: "gear", kw: GO_TO_CMD_KW.adminTemplates, label: t("cpUi.goAdminTemplates") },
+        { href: "/tools", icon: "qr", kw: GO_TO_CMD_KW.toolsLabelGenerator, label: t("cpUi.goToolsLabelGenerator") },
+      ] as GoRow[])
+    : []),
+  { href: "/settings/account", icon: "users", kw: GO_TO_CMD_KW.profile, label: t("cpUi.goProfile") },
+]);
+
+const themeLabel = computed(() => (isDark.value ? t("palette.themeLight") : t("palette.themeDark")));
+
+function onMoved() {
+  moveTarget.value = null;
+  toast.success(t("palette.moved"));
+}
 </script>
 
 <template>
   <dialog
     id="fx-command-dialog"
     ref="dialog"
-    class="fx-command-dialog m-auto w-[calc(100vw-1.5rem)] max-w-lg border-0 bg-transparent p-0 sm:w-[calc(100vw-2rem)]"
+    class="fx-command-dialog mx-auto w-[calc(100vw-1.5rem)] max-w-[680px] border-0 bg-transparent p-0 sm:w-[calc(100vw-2rem)]"
+    style="margin-top: min(96px, 8vh)"
     aria-labelledby="fx-command-title"
     @cancel="onDialogCancel"
     @close="onDialogClose"
   >
     <div class="fx-command-panel fx-command-glass">
       <h2 id="fx-command-title" class="sr-only">{{ $t("cpUi.title") }}</h2>
-      <div class="flex items-center gap-2 border-b border-zinc-400/15 px-3 py-2 sm:px-3.5">
-        <span class="fx-command-panel-search-icon" aria-hidden="true"><FxSvg name="magnifyingGlass" class="fx-icon shrink-0" /></span>
+      <label for="fx-command-input" class="cp-input">
+        <FxSvg name="magnifyingGlass" class="cp-ic" aria-hidden="true" />
         <input
           id="fx-command-input"
           ref="inputEl"
           v-model="q"
-          type="search"
+          type="text"
+          role="combobox"
+          aria-expanded="true"
+          aria-controls="fx-command-body"
           enterkeyhint="search"
           autocomplete="off"
           autocorrect="off"
           spellcheck="false"
           :placeholder="inputPlaceholder"
-          class="min-w-0 flex-1 border-0 bg-transparent text-sm text-zinc-800 outline-none placeholder:text-zinc-500 focus:ring-0"
           @keydown="onInputKeydown"
         />
-        <kbd class="fx-command-kbd pointer-events-none hidden shrink-0 select-none sm:inline-flex" aria-hidden="true"
-          ><span>{{ modLabel }}</span
-          >K</kbd
-        >
-      </div>
-      <div
-        id="fx-command-body"
-        class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-1.5 pt-0.5 sm:px-2.5"
-        @click="onBodyClick"
-        @mousemove="onBodyMousemove"
-      >
-        <div v-if="contextCommands.length" data-fx-cmd-group="context" class="mb-2">
-          <p class="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">{{ $t("cpUi.onPage") }}</p>
-          <div class="space-y-px" role="listbox" :aria-label="$t('cpUi.onPageAria')">
+        <span class="kbd" aria-hidden="true">esc</span>
+      </label>
+      <div id="fx-command-body" class="cp-body" @click="onBodyClick" @mousemove="onBodyMousemove">
+        <div id="fx-command-search-wrap" data-fx-cmd-group="results" :class="{ hidden: !showResultsWrap }">
+          <p class="pg">{{ $t("palette.items") }}</p>
+          <div id="fx-command-search-results" role="listbox" :aria-label="$t('cpUi.matchingItems')" :aria-busy="commandSearchLoading && norm(q).length > 0">
+            <template v-if="commandSearchLoading && norm(q).length > 0">
+              <div v-for="n in 3" :key="'cmd-sk-' + n" class="pr" aria-hidden="true">
+                <span class="thumb skel"></span>
+                <span style="flex: 1"><span class="skel" style="display: block; height: 14px; width: 40%; border-radius: 4px"></span></span>
+              </div>
+            </template>
+            <template v-else>
+              <button
+                v-for="it in searchItems"
+                :key="it.id"
+                type="button"
+                role="option"
+                data-cmd-search-hit
+                :data-href="'/items/' + it.id"
+                class="pr"
+              >
+                <span class="thumb" :class="colorClass(it.id)"><FxSvg name="cube" aria-hidden="true" /></span>
+                <span class="cp-main">
+                  <span class="cp-name">{{ it.name }}</span>
+                  <span class="mut cp-sub">{{ it.location_name }}</span>
+                </span>
+                <span class="cp-hints">
+                  <span class="mut cp-sel">{{ $t("palette.open") }}</span><span class="kbd cp-sel">↵</span>
+                  <span class="mut cp-sel" style="margin-left: 6px">{{ $t("palette.actions") }}</span><span class="kbd cp-sel">→</span>
+                  <span class="id cp-unsel">{{ it.id }}</span>
+                </span>
+              </button>
+            </template>
+          </div>
+          <template v-if="searchLocs.length && !(commandSearchLoading && norm(q).length > 0)">
+            <p class="pg">{{ $t("palette.places") }}</p>
+            <div role="listbox" :aria-label="$t('palette.places')">
+              <button v-for="l in searchLocs" :key="l.id" type="button" role="option" data-cmd-search-hit :data-href="'/locations/' + l.id" class="pr">
+                <PlaceIcon :name="l.icon" class="cp-ic" style="margin: 0 7px" />
+                <span class="cp-main">
+                  <span class="cp-name">{{ l.name }} <span class="mut" style="font-weight: 400">{{ l.path }}</span></span>
+                </span>
+                <span class="mut cp-sub">{{ $t("palette.itemCount", { n: l.item_count }) }}</span>
+              </button>
+            </div>
+          </template>
+          <button
+            id="fx-command-open-search"
+            type="button"
+            class="pr"
+            :class="{ hidden: !norm(q) || cmdOnly }"
+            :data-href="'/items?q=' + encodeURIComponent(q.trim())"
+          >
+            <FxSvg name="magnifyingGlass" class="cp-ic" aria-hidden="true" style="margin: 0 7px" />
+            <span class="cp-main"><span class="cp-name">{{ $t("cpUi.openFullSearch") }}</span><span id="fx-command-open-search-q" class="mut cp-sub">{{ openSearchQText }}</span></span>
+          </button>
+        </div>
+
+        <div v-if="contextCommands.length" data-fx-cmd-group="context">
+          <p class="pg">{{ $t("cpUi.onPage") }}</p>
+          <div role="listbox" :aria-label="$t('cpUi.onPageAria')">
             <button
               v-for="cmd in contextCommands"
               :key="cmd.id"
               type="button"
+              role="option"
               data-cmd-static
               :data-keywords="cmd.keywords"
               :data-href="cmd.href"
@@ -876,245 +1007,41 @@ const footerHintsLine = computed(() =>
               :data-download-filename="cmd.downloadFilename"
               :data-create="cmd.createPreset?.kind"
               :data-create-location-id="cmd.createPreset?.locationId"
-              class="fx-command-item group flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] leading-snug outline-none transition hover:bg-zinc-200/35 focus-visible:bg-zinc-200/35 focus-visible:ring-2 focus-visible:ring-zinc-400/25"
+              class="pr"
             >
-              <span
-                class="fx-command-item-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-100/90 text-zinc-500 transition group-hover:bg-white/95 group-hover:text-zinc-700 group-hover:shadow-sm group-hover:ring-1 group-hover:ring-zinc-200/70"
-                ><FxSvg :name="cmd.icon" class="h-3.5 w-3.5 shrink-0"
-              /></span>
-              <span class="min-w-0 flex-1 font-medium text-zinc-900">{{ cmd.label }}</span>
+              <FxSvg :name="cmd.icon" class="cp-ic" aria-hidden="true" style="margin: 0 7px" />
+              <span class="cp-main"><span class="cp-name" style="font-weight: 500">{{ cmd.label }}</span></span>
             </button>
           </div>
         </div>
-        <div v-if="createCommands.length" data-fx-cmd-group="create" :class="['mb-2', contextCommands.length ? 'border-t border-zinc-400/15 pt-2' : '']">
-          <p class="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">{{ $t("cpUi.create") }}</p>
-          <div class="space-y-px" role="listbox" :aria-label="$t('cpUi.createAria')">
-            <button
-              v-for="row in createCommands"
-              :key="row.kind"
-              type="button"
-              data-cmd-static
-              :data-create="row.kind"
-              :data-keywords="row.keywords"
-              class="fx-command-item group flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] leading-snug outline-none transition hover:bg-zinc-200/35 focus-visible:bg-zinc-200/35 focus-visible:ring-2 focus-visible:ring-zinc-400/25"
-            >
-              <span
-                class="fx-command-item-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-100/90 text-zinc-500 transition group-hover:bg-white/95 group-hover:text-zinc-700 group-hover:shadow-sm group-hover:ring-1 group-hover:ring-zinc-200/70"
-                ><FxSvg name="plus" class="h-3.5 w-3.5 shrink-0"
-              /></span>
-              <span class="min-w-0 flex-1 font-medium text-zinc-900">{{ row.label }}</span>
+        <div v-if="createCommands.length" data-fx-cmd-group="create">
+          <p class="pg">{{ $t("cpUi.create") }}</p>
+          <div role="listbox" :aria-label="$t('cpUi.createAria')">
+            <button v-for="row in createCommands" :key="row.kind" type="button" role="option" data-cmd-static :data-create="row.kind" :data-keywords="row.keywords" class="pr">
+              <FxSvg name="plus" class="cp-ic" aria-hidden="true" style="margin: 0 7px" />
+              <span class="cp-main"><span class="cp-name" style="font-weight: 500">{{ row.label }}</span></span>
             </button>
           </div>
         </div>
-        <div data-fx-cmd-group="go" :class="['mb-2', isAdmin || createCommands.length || contextCommands.length ? 'border-t border-zinc-400/15 pt-2' : '']">
-          <p class="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">{{ $t("cpUi.goTo") }}</p>
-          <div class="space-y-px" role="listbox" :aria-label="$t('cpUi.pagesAria')">
-            <button
-              type="button"
-              data-cmd-static
-              data-href="/"
-              :data-keywords="GO_TO_CMD_KW.home"
-              class="fx-command-item group flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] leading-snug outline-none transition hover:bg-zinc-200/35 focus-visible:bg-zinc-200/35 focus-visible:ring-2 focus-visible:ring-zinc-400/25"
-            >
-              <span
-                class="fx-command-item-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-100/90 text-zinc-500 transition group-hover:bg-white/95 group-hover:text-zinc-700 group-hover:shadow-sm group-hover:ring-1 group-hover:ring-zinc-200/70"
-                ><FxSvg name="home" class="h-3.5 w-3.5 shrink-0"
-              /></span>
-              <span class="min-w-0 flex-1 font-medium text-zinc-900">{{ $t("cpUi.goHome") }}</span>
+        <div data-fx-cmd-group="go">
+          <p class="pg">{{ $t("palette.commands") }}</p>
+          <div role="listbox" :aria-label="$t('cpUi.pagesAria')">
+            <button v-for="r in goRows" :key="r.href" type="button" role="option" data-cmd-static :data-href="r.href" :data-keywords="r.kw" class="pr">
+              <FxSvg :name="r.icon" class="cp-ic" aria-hidden="true" style="margin: 0 7px" />
+              <span class="cp-main"><span class="cp-name" style="font-weight: 500">{{ r.label }}</span></span>
             </button>
-            <button
-              type="button"
-              data-cmd-static
-              data-href="/locations"
-              :data-keywords="GO_TO_CMD_KW.locations"
-              class="fx-command-item group flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] leading-snug outline-none transition hover:bg-zinc-200/35 focus-visible:bg-zinc-200/35 focus-visible:ring-2 focus-visible:ring-zinc-400/25"
-            >
-              <span
-                class="fx-command-item-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-100/90 text-zinc-500 transition group-hover:bg-white/95 group-hover:text-zinc-700 group-hover:shadow-sm group-hover:ring-1 group-hover:ring-zinc-200/70"
-                ><FxSvg name="mapPin" class="h-3.5 w-3.5 shrink-0"
-              /></span>
-              <span class="min-w-0 flex-1 font-medium text-zinc-900">{{ $t("cpUi.goLocations") }}</span>
-            </button>
-            <button
-              type="button"
-              data-cmd-static
-              data-href="/items"
-              :data-keywords="GO_TO_CMD_KW.items"
-              class="fx-command-item group flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] leading-snug outline-none transition hover:bg-zinc-200/35 focus-visible:bg-zinc-200/35 focus-visible:ring-2 focus-visible:ring-zinc-400/25"
-            >
-              <span
-                class="fx-command-item-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-100/90 text-zinc-500 transition group-hover:bg-white/95 group-hover:text-zinc-700 group-hover:shadow-sm group-hover:ring-1 group-hover:ring-zinc-200/70"
-                ><FxSvg name="cube" class="h-3.5 w-3.5 shrink-0"
-              /></span>
-              <span class="min-w-0 flex-1 font-medium text-zinc-900">{{ $t("cpUi.goItems") }}</span>
-            </button>
-            <button
-              type="button"
-              data-cmd-static
-              data-href="/labels"
-              :data-keywords="GO_TO_CMD_KW.labels"
-              class="fx-command-item group flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] leading-snug outline-none transition hover:bg-zinc-200/35 focus-visible:bg-zinc-200/35 focus-visible:ring-2 focus-visible:ring-zinc-400/25"
-            >
-              <span
-                class="fx-command-item-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-100/90 text-zinc-500 transition group-hover:bg-white/95 group-hover:text-zinc-700 group-hover:shadow-sm group-hover:ring-1 group-hover:ring-zinc-200/70"
-                ><FxSvg name="tag" class="h-3.5 w-3.5 shrink-0"
-              /></span>
-              <span class="min-w-0 flex-1 font-medium text-zinc-900">{{ $t("cpUi.goLabels") }}</span>
-            </button>
-            <button
-              type="button"
-              data-cmd-static
-              data-href="/search"
-              :data-keywords="GO_TO_CMD_KW.search"
-              class="fx-command-item group flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] leading-snug outline-none transition hover:bg-zinc-200/35 focus-visible:bg-zinc-200/35 focus-visible:ring-2 focus-visible:ring-zinc-400/25"
-            >
-              <span
-                class="fx-command-item-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-100/90 text-zinc-500 transition group-hover:bg-white/95 group-hover:text-zinc-700 group-hover:shadow-sm group-hover:ring-1 group-hover:ring-zinc-200/70"
-                ><FxSvg name="magnifyingGlass" class="h-3.5 w-3.5 shrink-0"
-              /></span>
-              <span class="min-w-0 flex-1 font-medium text-zinc-900">{{ $t("cpUi.goSearch") }}</span>
-            </button>
-            <button
-              v-if="isAdmin"
-              type="button"
-              data-cmd-static
-              data-href="/admin/users"
-              :data-keywords="GO_TO_CMD_KW.adminUsers"
-              class="fx-command-item group flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] leading-snug outline-none transition hover:bg-zinc-200/35 focus-visible:bg-zinc-200/35 focus-visible:ring-2 focus-visible:ring-zinc-400/25"
-            >
-              <span
-                class="fx-command-item-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-100/90 text-zinc-500 transition group-hover:bg-white/95 group-hover:text-zinc-700 group-hover:shadow-sm group-hover:ring-1 group-hover:ring-zinc-200/70"
-                ><FxSvg name="users" class="h-3.5 w-3.5 shrink-0"
-              /></span>
-              <span class="min-w-0 flex-1 font-medium text-zinc-900">{{ $t("cpUi.goAdminUsers") }}</span>
-            </button>
-            <button
-              v-if="isAdmin"
-              type="button"
-              data-cmd-static
-              data-href="/admin/settings"
-              :data-keywords="GO_TO_CMD_KW.adminSettings"
-              class="fx-command-item group flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] leading-snug outline-none transition hover:bg-zinc-200/35 focus-visible:bg-zinc-200/35 focus-visible:ring-2 focus-visible:ring-zinc-400/25"
-            >
-              <span
-                class="fx-command-item-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-100/90 text-zinc-500 transition group-hover:bg-white/95 group-hover:text-zinc-700 group-hover:shadow-sm group-hover:ring-1 group-hover:ring-zinc-200/70"
-                ><FxSvg name="gear" class="h-3.5 w-3.5 shrink-0"
-              /></span>
-              <span class="min-w-0 flex-1 font-medium text-zinc-900">{{ $t("cpUi.goAdminSettings") }}</span>
-            </button>
-            <button
-              v-if="isAdmin"
-              type="button"
-              data-cmd-static
-              data-href="/admin/templates"
-              :data-keywords="GO_TO_CMD_KW.adminTemplates"
-              class="fx-command-item group flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] leading-snug outline-none transition hover:bg-zinc-200/35 focus-visible:bg-zinc-200/35 focus-visible:ring-2 focus-visible:ring-zinc-400/25"
-            >
-              <span
-                class="fx-command-item-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-100/90 text-zinc-500 transition group-hover:bg-white/95 group-hover:text-zinc-700 group-hover:shadow-sm group-hover:ring-1 group-hover:ring-zinc-200/70"
-                ><FxSvg name="gear" class="h-3.5 w-3.5 shrink-0"
-              /></span>
-              <span class="min-w-0 flex-1 font-medium text-zinc-900">{{ $t("cpUi.goAdminTemplates") }}</span>
-            </button>
-            <button
-              v-if="isAdmin"
-              type="button"
-              data-cmd-static
-              data-href="/tools"
-              :data-keywords="GO_TO_CMD_KW.toolsLabelGenerator"
-              class="fx-command-item group flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] leading-snug outline-none transition hover:bg-zinc-200/35 focus-visible:bg-zinc-200/35 focus-visible:ring-2 focus-visible:ring-zinc-400/25"
-            >
-              <span
-                class="fx-command-item-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-100/90 text-zinc-500 transition group-hover:bg-white/95 group-hover:text-zinc-700 group-hover:shadow-sm group-hover:ring-1 group-hover:ring-zinc-200/70"
-                ><FxSvg name="qr" class="h-3.5 w-3.5 shrink-0"
-              /></span>
-              <span class="min-w-0 flex-1 font-medium text-zinc-900">{{ $t("cpUi.goToolsLabelGenerator") }}</span>
-            </button>
-            <button
-              type="button"
-              data-cmd-static
-              data-href="/profile"
-              :data-keywords="GO_TO_CMD_KW.profile"
-              class="fx-command-item group flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] leading-snug outline-none transition hover:bg-zinc-200/35 focus-visible:bg-zinc-200/35 focus-visible:ring-2 focus-visible:ring-zinc-400/25"
-            >
-              <span
-                class="fx-command-item-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-100/90 text-zinc-500 transition group-hover:bg-white/95 group-hover:text-zinc-700 group-hover:shadow-sm group-hover:ring-1 group-hover:ring-zinc-200/70"
-                ><FxSvg name="users" class="h-3.5 w-3.5 shrink-0"
-              /></span>
-              <span class="min-w-0 flex-1 font-medium text-zinc-900">{{ $t("cpUi.goProfile") }}</span>
+            <button type="button" role="option" data-cmd-static data-cmd-action="theme:toggle" :data-keywords="$t('palette.themeKw')" class="pr">
+              <FxIcon name="contrast" class="cp-ic" aria-hidden="true" style="margin: 0 7px" />
+              <span class="cp-main"><span class="cp-name" style="font-weight: 500">{{ themeLabel }}</span></span>
             </button>
           </div>
-        </div>
-        <div
-          id="fx-command-search-wrap"
-          data-fx-cmd-group="results"
-          class="border-t border-zinc-400/15 pt-2"
-          :class="{ hidden: !showResultsWrap }"
-        >
-          <p class="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">{{ $t("cpUi.resultsItems") }}</p>
-          <div
-            id="fx-command-search-results"
-            class="space-y-px"
-            role="listbox"
-            :aria-label="$t('cpUi.matchingItems')"
-            :aria-busy="commandSearchLoading && norm(q).length > 0"
-          >
-            <template v-if="commandSearchLoading && norm(q).length > 0">
-              <div
-                v-for="n in 3"
-                :key="'cmd-sk-' + n"
-                class="fx-command-item flex w-full items-center gap-2 rounded-lg px-2 py-1.5"
-                aria-hidden="true"
-              >
-                <span class="flex h-7 w-7 shrink-0 animate-pulse rounded-md bg-zinc-200/80"></span>
-                <span class="min-w-0 flex-1 space-y-1.5">
-                  <span class="block h-3.5 w-[min(12rem,55%)] animate-pulse rounded bg-zinc-200/90"></span>
-                  <span class="block h-3 w-[min(9rem,45%)] animate-pulse rounded bg-zinc-200/70"></span>
-                </span>
-              </div>
-            </template>
-            <template v-else>
-              <button
-                v-for="it in searchItems"
-                :key="it.id"
-                type="button"
-                data-cmd-search-hit
-                :data-href="'/items/' + it.id"
-                class="fx-command-item group flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] leading-snug outline-none transition hover:bg-zinc-200/35 focus-visible:bg-zinc-200/35 focus-visible:ring-2 focus-visible:ring-zinc-400/25"
-              >
-                <span
-                  class="fx-command-item-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-100/90 text-zinc-500 transition group-hover:bg-white/95 group-hover:text-zinc-700 group-hover:shadow-sm group-hover:ring-1 group-hover:ring-zinc-200/70"
-                  ><FxSvg name="cube" class="h-3.5 w-3.5 shrink-0"
-                /></span>
-                <span class="min-w-0 flex-1">
-                  <span class="block truncate font-medium text-zinc-900">{{ it.name }}</span>
-                  <span class="mt-0.5 flex min-w-0 items-center gap-1 text-[11px] font-medium leading-snug text-zinc-500">
-                    <FxSvg name="mapPin" class="h-3 w-3 shrink-0 text-sky-600/90" aria-hidden="true" />
-                    <span class="truncate">{{ it.location_name }}</span>
-                  </span>
-                </span>
-              </button>
-            </template>
-          </div>
-          <button
-            id="fx-command-open-search"
-            type="button"
-            class="fx-command-item mt-0.5 flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] leading-snug outline-none transition hover:bg-zinc-200/35 focus-visible:bg-zinc-200/35 focus-visible:ring-2 focus-visible:ring-zinc-400/25"
-            :class="{ hidden: !norm(q) }"
-            :data-href="'/search?q=' + encodeURIComponent(q.trim())"
-          >
-            <span class="fx-command-item-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-100/90 text-zinc-500"
-              ><FxSvg name="magnifyingGlass" class="h-3.5 w-3.5 shrink-0"
-            /></span>
-            <span class="min-w-0 flex-1 font-medium text-zinc-900"
-              >{{ $t("cpUi.openFullSearch") }}<span id="fx-command-open-search-q" class="block truncate text-[11px] font-normal text-zinc-500">{{ openSearchQText }}</span></span
-            >
-          </button>
         </div>
       </div>
-      <div class="flex shrink-0 items-center justify-between gap-2 border-t border-zinc-400/15 px-3 py-1.5 text-[10px] text-zinc-600 sm:px-3.5">
-        <span>{{ footerHintsLine }}</span>
-        <span class="hidden text-zinc-500 sm:inline">{{ $t("cpUi.quickFind") }}</span>
+      <div class="cp-foot">
+        <span><span class="kbd">↑</span> <span class="kbd">↓</span> {{ $t("palette.choose") }}</span>
+        <span><span class="kbd">↵</span> {{ $t("palette.open") }}</span>
+        <span><span class="kbd">→</span> {{ $t("palette.actions") }}</span>
+        <span style="margin-left: auto">{{ $t("palette.tip") }}</span>
       </div>
     </div>
     <div
@@ -1122,60 +1049,36 @@ const footerHintsLine = computed(() =>
       :id="itemSearchActionsMenuId"
       ref="searchHitActionsPanelRef"
       role="menu"
-      :aria-label="$t('cpUi.searchHitItemActionsAria')"
-      class="fixed z-[60] w-[min(16rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-zinc-200/90 bg-white py-1 shadow-lg shadow-zinc-900/10 ring-1 ring-zinc-950/[0.04]"
+      :aria-label="$t('palette.actionsFor', { name: itemSearchActionsTarget.name })"
+      class="panel fixed z-[60] cp-menu"
       :style="{ top: itemSearchHitMenuStyle.top, left: itemSearchHitMenuStyle.left }"
       @keydown="onSearchHitActionsMenuKeydown"
     >
-      <button
-        v-if="canEditItems"
-      >
-        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-100/90 text-zinc-500"
-          ><FxSvg name="pencilSquare" class="h-3.5 w-3.5 shrink-0"
-        /></span>
-        <span>{{ $t("cp.ctx_item_edit_l") }}</span>
-      </button>
-      <button
-        type="button"
-        role="menuitem"
-        class="fx-cmd-search-hit-menu-item flex w-full items-center gap-2 px-2.5 py-2 text-left text-[13px] font-medium text-zinc-900 outline-none hover:bg-zinc-100 focus-visible:bg-zinc-100"
-        @click="runSearchHitDownloadQr"
-      >
-        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-100/90 text-zinc-500"
-          ><FxSvg name="qr" class="h-3.5 w-3.5 shrink-0"
-        /></span>
-        <span>{{ $t("cp.ctx_item_qr_dl_l") }}</span>
-      </button>
-      <button
-        type="button"
-        role="menuitem"
-        class="fx-cmd-search-hit-menu-item flex w-full items-center gap-2 px-2.5 py-2 text-left text-[13px] font-medium text-zinc-900 outline-none hover:bg-zinc-100 focus-visible:bg-zinc-100"
-        @click="runSearchHitCopyLink"
-      >
-        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-100/90 text-zinc-500"
-          ><FxSvg name="cube" class="h-3.5 w-3.5 shrink-0"
-        /></span>
-        <span>{{ $t("cp.ctx_item_copy_link_l") }}</span>
-      </button>
-      <button
-        v-if="canEditItems"
-        type="button"
-        role="menuitem"
-        class="fx-cmd-search-hit-menu-item flex w-full items-center gap-2 px-2.5 py-2 text-left text-[13px] font-medium text-red-700 outline-none hover:bg-red-50 focus-visible:bg-red-50"
-        @click="runSearchHitDelete"
-      >
-        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-red-50/90 text-red-600"
-          ><FxSvg name="trash" class="h-3.5 w-3.5 shrink-0"
-        /></span>
-        <span>{{ $t("cp.ctx_item_delete_l") }}</span>
-      </button>
+      <button v-if="canEditItems" type="button" role="menuitem" class="btn ghost fx-cmd-search-hit-menu-item cp-mi" @click="runSearchHitMove"><FxIcon name="arrowRight" :size="16" />{{ $t("palette.move") }}</button>
+      <button type="button" role="menuitem" class="btn ghost fx-cmd-search-hit-menu-item cp-mi" @click="runSearchHitPrint"><FxIcon name="print" :size="16" />{{ $t("palette.print") }}</button>
+      <button v-if="canEditItems" type="button" role="menuitem" class="btn ghost fx-cmd-search-hit-menu-item cp-mi" @click="runSearchHitEdit"><FxIcon name="edit" :size="16" />{{ $t("palette.edit") }}</button>
+      <div class="cp-menu-sep" role="separator"></div>
+      <button type="button" role="menuitem" class="btn ghost fx-cmd-search-hit-menu-item cp-mi" @click="runSearchHitCopyId"><FxIcon name="copy" :size="16" />{{ $t("palette.copyId") }}</button>
+      <button type="button" role="menuitem" class="btn ghost fx-cmd-search-hit-menu-item cp-mi" @click="runSearchHitCopyLink"><FxIcon name="link" :size="16" />{{ $t("cp.ctx_item_copy_link_l") }}</button>
+      <button type="button" role="menuitem" class="btn ghost fx-cmd-search-hit-menu-item cp-mi" @click="runSearchHitDownloadQr"><FxIcon name="qr" :size="16" />{{ $t("cp.ctx_item_qr_dl_l") }}</button>
+      <template v-if="canEditItems">
+        <div class="cp-menu-sep" role="separator"></div>
+        <button type="button" role="menuitem" class="btn ghost fx-cmd-search-hit-menu-item cp-mi cp-mi--danger" @click="runSearchHitDelete"><FxIcon name="trash" :size="16" />{{ $t("cp.ctx_item_delete_l") }}</button>
+      </template>
     </div>
   </dialog>
+  <MoveDialog
+    v-if="moveTarget"
+    :item-ids="[moveTarget.id]"
+    :item-names="[moveTarget.name]"
+    @close="moveTarget = null"
+    @moved="onMoved"
+  />
   <button
     id="fx-command-trigger"
     ref="triggerBtn"
     type="button"
-    class="fx-command-trigger fx-command-glass sm:gap-2 sm:px-3 sm:py-1.5"
+    class="fx-command-fab"
     :aria-label="$t('cpUi.openCommandPalette')"
     aria-haspopup="dialog"
     aria-controls="fx-command-dialog"
@@ -1183,10 +1086,59 @@ const footerHintsLine = computed(() =>
     aria-keyshortcuts="Meta+K Control+K"
     @click="openPalette"
   >
-    <span class="fx-command-trigger-icon" aria-hidden="true"><FxSvg name="magnifyingGlass" class="h-4 w-4 shrink-0" /></span>
-    <kbd class="fx-command-kbd pointer-events-none hidden min-[380px]:inline-flex" :title="$t('cpUi.keyboardShortcut')">
-      <span>{{ modLabel }}</span
-      ><span>K</span>
-    </kbd>
+    <FxSvg name="magnifyingGlass" class="h-4 w-4 shrink-0" aria-hidden="true" />
+    <span>{{ $t("palette.pill") }}</span>
+    <kbd class="kbd pointer-events-none" :title="$t('cpUi.keyboardShortcut')">{{ modLabel }}K</kbd>
   </button>
 </template>
+
+<style scoped>
+/* Floating search pill: always visible so every page shows the palette exists. Fixed, so it never takes layout space. */
+.fx-command-fab {
+  position: fixed; z-index: 45; left: 50%; transform: translateX(-50%);
+  bottom: max(24px, calc(env(safe-area-inset-bottom, 0px) + 16px));
+  display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 8px 0 14px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-2);
+  font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; box-shadow: var(--sh-2);
+  transition: box-shadow 0.15s, border-color 0.15s;
+}
+.fx-command-fab:hover { border-color: var(--line-hover); color: var(--ink); box-shadow: var(--shadow); }
+.fx-command-fab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Centre over the content column, not the whole window, when the sidebar is shown. */
+@media (min-width: 640px) { .fx-command-fab { left: calc(50% + 110px); } }
+/* Phones: sit above the bottom tab bar. */
+@media (max-width: 639px) { .fx-command-fab { bottom: calc(var(--tabbar-h, 96px) + env(safe-area-inset-bottom, 0px) + 12px); } }
+@media print { .fx-command-fab { display: none; } }
+.fx-command-dialog::backdrop { background: var(--scrim); }
+.fx-command-panel { display: flex; flex-direction: column; max-height: min(640px, 80vh); background: var(--surface); color: var(--ink); border-radius: 16px; box-shadow: var(--shadow); overflow: hidden; transition: opacity 0.12s; }
+.fx-command-dialog--closing .fx-command-panel { opacity: 0; }
+/* flex: none, otherwise the long result list squeezes the input row in the column layout. */
+.cp-input { flex: none; display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 18px; border-bottom: 1px solid var(--line-2); }
+.cp-input input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font-size: 16px; color: var(--ink); }
+.cp-ic { width: 20px; height: 20px; color: var(--muted); flex: none; }
+.cp-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px 8px 8px; }
+.pg { margin: 10px 12px 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.pr { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 12px; border-radius: 8px; text-align: left; outline: none; }
+.pr .thumb { width: 34px; height: 34px; border-radius: 5px; flex: none; }
+.pr .thumb svg { width: 17px; height: 17px; }
+.pr:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.pr.fx-command-item-active { background: var(--accent-soft); }
+.cp-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cp-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.cp-sub { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-hints { display: flex; gap: 6px; align-items: center; flex: none; }
+.cp-sel { display: none; font-size: 13px; }
+.cp-hints .kbd.cp-sel { font-size: 12px; }
+.fx-command-item-active .cp-sel { display: inline; }
+.fx-command-item-active .cp-unsel { display: none; }
+.cp-foot { flex: none; display: flex; flex-wrap: wrap; gap: 16px; padding: 10px 18px; border-top: 1px solid var(--line-2); background: var(--surface-2); font-size: 13px; color: var(--muted); }
+/* Actions menu: sized to its longest label, small gap between options. */
+.cp-menu { display: flex; flex-direction: column; gap: 2px; width: max-content; min-width: 220px; max-width: min(340px, calc(100vw - 24px)); padding: 6px; box-shadow: var(--shadow); }
+.cp-menu-sep { height: 1px; margin: 4px 6px; background: var(--line-2); }
+.cp-mi { width: 100%; justify-content: flex-start; gap: 10px; white-space: nowrap; }
+.cp-mi :deep(svg) { flex: none; color: var(--muted); }
+.cp-mi:focus-visible, .cp-mi:hover { background: var(--sunken); }
+.cp-mi--danger, .cp-mi--danger :deep(svg) { color: var(--danger-text); }
+.hidden { display: none; }
+@media (max-width: 640px) { .cp-hints, .cp-foot span:nth-child(n + 2) { display: none; } }
+</style>

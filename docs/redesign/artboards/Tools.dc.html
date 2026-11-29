@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Findus Werkzeuge</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/10e7ac11ab3913b95c22a7c8b37bec41">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0} .tr{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 8px;border-radius:8px;font-size:15px} .tr:hover{background:var(--surface-2)} .tr .n{margin-left:auto;font-size:13px;color:var(--muted)}</style>
+</helmet>
+<div class="fx shell" style="min-height: 1100px">
+  <nav class="side" aria-label="Hauptnavigation">
+    <a class="brand" href="Main.dc.html"><svg class="logo" width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><rect class="lg-bg" width="28" height="28" rx="7"></rect><path class="lg-f" d="M9.5 7h9.5v3.4h-5.6v2.5h4.8v3.3h-4.8V21H9.5z"></path></svg>Findus</a>
+    <a class="nav" href="Main.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>Suchen</a>
+    <a class="nav" href="Places.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 4h16v7H4zM4 15h16v5H4z"></path><path d="M9 7.5h6"></path></svg>Orte<span class="cnt">19</span></a>
+    <a class="nav" href="Items.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"></path><path d="M4 7.5l8 4.5 8-4.5M12 12v9"></path></svg>Artikel<span class="cnt">412</span></a>
+    <a class="nav" href="MobileScan.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"></path></svg>Scannen</a>
+    <a class="nav on" href="Tools.dc.html" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2"></path><path d="M7 14h10v6H7z"></path></svg>Werkzeuge</a>
+    <div class="grow"></div>
+    <a class="nav" href="Settings.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg>Einstellungen</a>
+    <a class="me" href="Settings.dc.html"><span class="av">L</span>lars<span style="margin-left: auto; font-size: 12px; font-weight: 500; color: var(--side-muted)">Admin</span></a>
+  </nav>
+
+  <main class="main">
+    <div class="wrap">
+      <div><h1 class="h1">Werkzeuge</h1><p class="help" style="margin-top: 6px">Etiketten für viele Artikel oder Orte auf einmal, dazu Drucker und Bogen einrichten.</p></div>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+        <section class="panel raised" aria-labelledby="gen" style="flex: 3 1 500px; min-width: 0; padding: 22px; display: flex; flex-direction: column; gap: 18px">
+          <div style="display: flex; align-items: center; gap: 12px">
+            <span class="ic c2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z"></path></svg></span>
+            <h2 id="gen" class="h2" style="flex: 1; font-size: 18px">Etiketten erzeugen</h2>
+          </div>
+          <div class="seg" role="group" aria-label="Etikettenart" style="align-self: flex-start">
+            <button type="button" class="{{freeOn}}" aria-pressed="{{freePressed}}" onClick="{{toFree}}">Freie Artikel-Etiketten</button>
+            <button type="button" class="{{locOn}}" aria-pressed="{{locPressed}}" onClick="{{toLoc}}">Orte</button>
+          </div>
+
+          <sc-if value="{{isFree}}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; flex-direction: column; gap: 14px">
+              <p class="help">Noch keinem Artikel zugeordnet. Scannst du eines, legst du den Artikel direkt an.</p>
+              <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end">
+                <div class="field" style="width: 130px"><label for="from">Von Nummer</label><input id="from" class="inp mono" value="501"></div>
+                <div class="field" style="width: 130px"><label for="to">Bis Nummer</label><input id="to" class="inp mono" value="548"></div>
+                <span class="mut" style="height: 44px; display: flex; align-items: center">48 Etiketten, höchstens 500 auf einmal</span>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{isLoc}}" hint-placeholder-val="{{ true }}">
+            <div style="display: flex; flex-direction: column; gap: 12px">
+              <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+                <label style="display: flex; align-items: center; gap: 10px; flex: 1; font-size: 14px; font-weight: 500"><button type="button" class="tog" role="switch" aria-checked="true" aria-label="Unterorte mit auswählen"></button>Unterorte automatisch mit auswählen</label>
+                <span class="mut">5 von 19 ausgewählt</span>
+                <button type="button" class="btn ghost sm">Alle</button>
+              </div>
+              <div role="tree" aria-label="Orte" aria-multiselectable="true" style="border: 1px solid var(--line); border-radius: 10px; padding: 6px">
+                <div role="treeitem" class="tr"><input type="checkbox" class="cb" aria-label="Garage"><span class="dot" style="color: var(--t1i)"></span>Garage<span class="n">2 Unterorte</span></div>
+                <div role="treeitem" aria-checked="mixed" class="tr"><input type="checkbox" class="cb" aria-label="Keller, teilweise ausgewählt" style="opacity: 0.85"><span class="dot" style="color: var(--t4i)"></span><span style="font-weight: 600">Keller</span><span class="lbl c4" style="height: 22px; font-size: 12px">teilweise</span><span class="n">4 von 7</span></div>
+                <div role="treeitem" class="tr" style="padding-left: 36px; background: var(--accent-soft)"><input type="checkbox" class="cb" checked aria-label="Regal A mit Unterorten"><span style="font-weight: 600">Regal A</span><span class="mut" style="font-size: 13px">mit 3 Unterorten</span><span class="n">4</span></div>
+                <div role="treeitem" class="tr" style="padding-left: 64px"><input type="checkbox" class="cb" checked aria-label="Kiste Weihnachten">Kiste „Weihnachten“</div>
+                <div role="treeitem" class="tr" style="padding-left: 64px"><input type="checkbox" class="cb" checked aria-label="Kiste Ostern">Kiste „Ostern“</div>
+                <div role="treeitem" class="tr" style="padding-left: 64px"><input type="checkbox" class="cb" checked aria-label="Werkzeugkoffer">Werkzeugkoffer</div>
+                <div role="treeitem" class="tr" style="padding-left: 36px"><input type="checkbox" class="cb" aria-label="Regal C">Regal C<button type="button" class="btn ghost sm" style="margin-left: auto; height: 28px">+ mit Unterorten</button></div>
+                <div role="treeitem" class="tr" style="padding-left: 36px"><input type="checkbox" class="cb" checked aria-label="Vorratsraum">Vorratsraum</div>
+                <div role="treeitem" class="tr"><input type="checkbox" class="cb" aria-label="Arbeitszimmer"><span class="dot" style="color: var(--t5i)"></span>Arbeitszimmer<span class="n">4 Unterorte</span></div>
+              </div>
+              <p class="help" style="font-size: 13px">Ein Haken am Ort wählt alles darunter mit. Einzelne Unterorte kannst du danach wieder abwählen.</p>
+            </div>
+          </sc-if>
+
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-top: 16px; border-top: 1px solid var(--line-2)">
+            <div class="seg" role="group" aria-label="Ausgabe"><button type="button" class="on" aria-pressed="true">Niimbot</button><button type="button">A4-Bogen (PDF)</button></div>
+            <span style="flex: 1"></span>
+            <button type="button" class="btn pri lg">{{count}} drucken</button>
+          </div>
+        </section>
+
+        <div style="flex: 2 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+          <section class="panel" aria-labelledby="pr" style="padding: 20px; display: flex; flex-direction: column; gap: 14px">
+            <div style="display: flex; align-items: center; gap: 12px"><span class="ic" style="background: var(--sun); color: var(--sun-ink)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2"></path><path d="M7 14h10v6H7z"></path></svg></span><h2 id="pr" class="h2" style="flex: 1">Etikettendrucker</h2></div>
+            <div style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 10px; background: var(--accent-soft)">
+              <span style="width: 10px; height: 10px; border-radius: 50%; background: var(--accent)" aria-hidden="true"></span>
+              <span style="flex: 1"><span style="display: block; font-weight: 650">Niimbot B1-H4528</span><span style="font-size: 13px; color: var(--accent-text)">Verbunden per Bluetooth</span></span>
+              <button type="button" class="btn ghost sm">Trennen</button>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+              <div class="field"><label for="nw">Breite</label><input id="nw" class="inp" value="50 mm"></div>
+              <div class="field"><label for="nh">Höhe</label><input id="nh" class="inp" value="30 mm"></div>
+              <div class="field"><label for="nd">Dichte</label><select id="nd" class="inp"><option>3</option></select></div>
+            </div>
+            <div style="display: flex; justify-content: center; padding: 16px; background: var(--sunken); border-radius: 10px">
+              <div role="img" aria-label="Vorschau Etikett Regal A" style="width: 220px; height: 132px; background: #fff; color: #15201E; border-radius: 4px; box-shadow: var(--sh-2); display: flex; align-items: center; gap: 12px; padding: 12px">
+                <svg width="96" height="96" viewBox="0 0 21 21" aria-hidden="true" shape-rendering="crispEdges"><path fill="#15201E" d="M0 0h7v7H0zM14 0h7v7h-7zM0 14h7v7H0z"></path><path fill="#fff" d="M1 1h5v5H1zM15 1h5v5h-5zM1 15h5v5H1z"></path><path fill="#15201E" d="M2 2h3v3H2zM16 2h3v3h-3zM2 16h3v3H2zM8 0h1v2H8zM10 1h2v1h-2zM9 3h2v2H9zM8 6h1v3H8zM10 8h3v1h-3zM12 6h2v2h-2zM0 8h2v1H0zM3 9h3v1H3zM14 8h2v3h-2zM17 9h4v1h-4zM8 10h2v3H8zM11 11h2v2h-2zM15 12h3v2h-3zM19 12h2v3h-2zM8 14h3v1H8zM12 15h2v3h-2zM8 17h2v4H8zM15 16h2v2h-2zM18 17h3v2h-3zM11 19h3v2h-3zM16 19h1v2h-1z"></path></svg>
+                <span style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 16px; font-weight: 700">Regal A</span><span style="font-size: 11px">Keller</span></span>
+              </div>
+            </div>
+            <button type="button" class="btn">Testdruck</button>
+          </section>
+
+          <section class="panel" aria-labelledby="a4" style="padding: 20px; display: flex; flex-direction: column; gap: 14px">
+            <div style="display: flex; align-items: center; gap: 12px"><span class="ic c1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M6 3h12v18H6zM9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2"></path></svg></span><h2 id="a4" class="h2" style="flex: 1">A4-Etikettenbogen</h2></div>
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+              <div class="field"><label for="c">Spalten</label><input id="c" class="inp" value="3"></div>
+              <div class="field"><label for="r">Zeilen</label><input id="r" class="inp" value="8"></div>
+            </div>
+            <details><summary style="cursor: pointer; font-size: 14px; font-weight: 600">Ränder und Rahmen</summary></details>
+            <p class="help" style="font-size: 13px">Im PDF-Druckdialog „Tatsächliche Größe“ wählen.</p>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1100}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { mode: 'loc' }; }
+  renderVals() {
+    const loc = this.state.mode === 'loc';
+    return {
+      isLoc: loc, isFree: !loc,
+      locOn: loc ? 'on' : '', freeOn: loc ? '' : 'on',
+      locPressed: loc ? 'true' : 'false', freePressed: loc ? 'false' : 'true',
+      toLoc: () => this.setState({ mode: 'loc' }), toFree: () => this.setState({ mode: 'free' }),
+      count: loc ? '5 Ortsetiketten' : '48 Etiketten'
+    };
+  }
+}
+</script>
+</body>
+</html>

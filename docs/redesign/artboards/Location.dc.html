@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Findus Ort</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/10e7ac11ab3913b95c22a7c8b37bec41">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}
+.card{position:relative;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:var(--sh-1)}
+.card.sel{outline:2px solid var(--accent);outline-offset:-1px}
+.card input{position:absolute;top:10px;left:10px}
+.grp{display:flex;align-items:center;gap:12px;padding:6px 0}
+</style>
+</helmet>
+<div class="fx shell" style="min-height: 1300px">
+  <nav class="side" aria-label="Hauptnavigation">
+    <a class="brand" href="Main.dc.html"><svg class="logo" width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><rect class="lg-bg" width="28" height="28" rx="7"></rect><path class="lg-f" d="M9.5 7h9.5v3.4h-5.6v2.5h4.8v3.3h-4.8V21H9.5z"></path></svg>Findus</a>
+    <a class="nav" href="Main.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>Suchen</a>
+    <a class="nav on" href="Places.dc.html" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 4h16v7H4zM4 15h16v5H4z"></path><path d="M9 7.5h6"></path></svg>Orte<span class="cnt">19</span></a>
+    <a class="nav" href="Items.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"></path><path d="M4 7.5l8 4.5 8-4.5M12 12v9"></path></svg>Artikel<span class="cnt">412</span></a>
+    <a class="nav" href="MobileScan.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"></path></svg>Scannen</a>
+    <a class="nav" href="Tools.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2"></path><path d="M7 14h10v6H7z"></path></svg>Werkzeuge</a>
+    <div class="grow"></div>
+    <a class="nav" href="Settings.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg>Einstellungen</a>
+    <a class="me" href="Settings.dc.html"><span class="av">L</span>lars<span style="margin-left: auto; font-size: 12px; font-weight: 500; color: var(--side-muted)">Admin</span></a>
+  </nav>
+
+  <main class="main" style="padding-top: 24px; position: relative">
+    <div class="wrap" style="gap: 22px">
+      <nav aria-label="Pfad" class="crumb"><a href="Places.dc.html">Orte</a><span aria-hidden="true">/</span><a href="Location.dc.html">Keller</a><span aria-hidden="true">/</span></nav>
+
+      <section class="panel raised" style="padding: 22px; display: flex; flex-wrap: wrap; gap: 18px; align-items: center">
+        <span class="ic c4" style="width: 56px; height: 56px; border-radius: 14px"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="width: 28px; height: 28px"><path d="M4 4h16v7H4zM4 15h16v5H4z"></path><path d="M9 7.5h6"></path></svg></span>
+        <div style="flex: 1 1 260px; min-width: 0">
+          <h1 class="h1">Regal A</h1>
+          <p class="help" style="margin-top: 4px">Schwerlastregal links neben der Tür · 38 Artikel in 4 Bereichen</p>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px">
+          <a href="MobileScan.dc.html" class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"></path></svg>Hierher scannen</a>
+          <a href="PrintDialog.dc.html" class="btn">Etikett</a>
+          <button type="button" class="btn icon" aria-label="Ort bearbeiten oder löschen"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"></circle><circle cx="12" cy="12" r="1.7"></circle><circle cx="19" cy="12" r="1.7"></circle></svg></button>
+          <a href="CreateItem.dc.html" class="btn pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Hinzufügen</a>
+        </div>
+      </section>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+        <a href="#g0" class="chip">Direkt hier <span class="mut">12</span></a>
+        <a href="#g1" class="chip"><span class="dot" style="color: var(--t3i)"></span>Kiste „Weihnachten“ <span class="mut">12</span></a>
+        <a href="#g2" class="chip"><span class="dot" style="color: var(--t6i)"></span>Kiste „Ostern“ <span class="mut">5</span></a>
+        <a href="#g3" class="chip"><span class="dot" style="color: var(--t1i)"></span>Werkzeugkoffer <span class="mut">9</span></a>
+        <button type="button" class="chip add">+ Unterort</button>
+        <span style="flex: 1"></span>
+        <div class="seg" role="group" aria-label="Ansicht"><button type="button" class="on" aria-pressed="true">Raster</button><button type="button">Liste</button></div>
+      </div>
+
+      <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+        <section id="{{g.anchor}}" aria-label="{{g.name}}" style="display: flex; flex-direction: column; gap: 12px">
+          <div class="grp" style="border-bottom: 1px solid var(--line)">
+            <span class="ic {{g.c}}" style="width: 30px; height: 30px; border-radius: 8px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="width: 16px; height: 16px"><path d="M4 4h16v7H4zM4 15h16v5H4z"></path><path d="M9 7.5h6"></path></svg></span>
+            <a href="Location.dc.html" style="font-size: 17px; font-weight: 650">{{g.name}}</a>
+            <span class="mut">{{g.count}}</span>
+            <span style="flex: 1"></span>
+            <button type="button" class="btn ghost sm">Alle auswählen</button>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px">
+            <sc-for list="{{g.items}}" as="it" hint-placeholder-count="4">
+              <div class="card {{it.sel}}">
+                <div class="{{it.c}}" style="aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"></path><path d="M4 7.5l8 4.5 8-4.5M12 12v9"></path></svg></div>
+                <input type="checkbox" class="cb" checked="{{it.on}}" aria-label="{{it.name}} auswählen">
+                <a href="Item.dc.html" style="display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 12px"><span style="font-size: 15px; font-weight: 600; line-height: 1.3">{{it.name}}</span><span><span class="id">{{it.id}}</span></span></a>
+              </div>
+            </sc-for>
+          </div>
+        </section>
+      </sc-for>
+    </div>
+
+    <div role="region" aria-label="Auswahl" style="position: sticky; bottom: 24px; margin: 28px auto 0; max-width: 640px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 10px 10px 18px; background: var(--inverse); color: var(--inverse-ink); border-radius: 14px; box-shadow: var(--shadow)">
+      <span style="font-size: 15px; font-weight: 650; flex: 1">3 ausgewählt</span>
+      <button type="button" class="btn ghost" style="color: var(--inverse-ink)">Aufheben</button>
+      <a href="PrintDialog.dc.html" class="btn">Etiketten drucken</a>
+      <a href="MoveDialog.dc.html" class="btn sun">Verschieben nach …</a>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1300}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const it = (name, id, c, on) => ({ name, id, c, on: !!on, sel: on ? 'sel' : '' });
+    return {
+      groups: [
+        { anchor: 'g0', name: 'Direkt in Regal A', count: '4 von 12', c: 'c4', items: [
+          it('Verlängerungskabel 25 m', 'item-0312', 'c1', true), it('Winterreifen-Satz', 'item-0090', 'c6'), it('Fahrradanhänger', 'item-0091', 'c4'), it('Malerzubehör', 'item-0203', 'c2') ] },
+        { anchor: 'g1', name: 'Kiste „Weihnachten“', count: '12', c: 'c3', items: [
+          it('Lichterkette außen, 20 m', 'item-0311', 'c3', true), it('Lichterkette innen, warmweiß', 'item-0313', 'c3', true), it('Christbaumständer', 'item-0314', 'c4'), it('Krippe', 'item-0315', 'c2') ] },
+        { anchor: 'g2', name: 'Kiste „Ostern“', count: '5', c: 'c6', items: [
+          it('Ostereier aus Holz', 'item-0330', 'c6'), it('Tischdeko Hasen', 'item-0331', 'c5') ] },
+        { anchor: 'g3', name: 'Werkzeugkoffer', count: '9', c: 'c1', items: [
+          it('Schraubendreher-Set', 'item-0060', 'c1'), it('Wasserwaage 60 cm', 'item-0062', 'c3'), it('Zollstock', 'item-0063', 'c6'), it('Cuttermesser', 'item-0064', 'c2') ] }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

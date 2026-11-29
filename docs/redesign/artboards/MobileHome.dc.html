@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Findus mobil Start</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/10e7ac11ab3913b95c22a7c8b37bec41">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="fx phone {{mode}}">
+  <div style="flex: 1; overflow: hidden; display: flex; flex-direction: column">
+    <div style="background: var(--hero); color: var(--hero-ink); padding: 56px 16px 18px; border-radius: 0 0 22px 22px; display: flex; flex-direction: column; gap: 14px; box-shadow: var(--sh-2)">
+      <div style="display: flex; align-items: center; gap: 10px">
+        <svg class="logo" width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><rect class="lg-bg" width="28" height="28" rx="7"></rect><path class="lg-f" d="M9.5 7h9.5v3.4h-5.6v2.5h4.8v3.3h-4.8V21H9.5z"></path></svg>
+        <span style="flex: 1; font-size: 20px; font-weight: 700">Findus</span>
+        <a href="MobileMore.dc.html" aria-label="Konto und mehr" class="av" style="width: 36px; height: 36px">L</a>
+      </div>
+      <label for="mq" style="display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 14px; background: var(--surface); color: var(--ink); border-radius: 12px; box-shadow: var(--sh-2)">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true" style="color: var(--accent)"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+        <input id="mq" type="search" placeholder="Was suchst du?" style="flex: 1; min-width: 0; border: 0; outline: 0; font-size: 17px; background: transparent; color: var(--ink)">
+      </label>
+      <div style="display: flex; gap: 8px; overflow: hidden; margin-right: -16px">
+        <button type="button" class="hchip"><span class="dot" style="color: var(--t1i)"></span>Werkzeug</button>
+        <button type="button" class="hchip"><span class="dot" style="color: var(--t2i)"></span>Elektronik</button>
+        <button type="button" class="hchip"><span class="dot" style="color: var(--t4i)"></span>Camping</button>
+        <button type="button" class="hchip"><span class="dot" style="color: var(--t3i)"></span>Saisonal</button>
+      </div>
+    </div>
+    <section aria-labelledby="mr" style="padding: 16px">
+      <h2 id="mr" class="h2" style="margin-bottom: 8px; font-size: 16px">Zuletzt bearbeitet</h2>
+      <div class="panel" style="overflow: hidden">
+        <sc-for list="{{items}}" as="it" hint-placeholder-count="5">
+          <a class="row" href="MobileItem.dc.html" style="padding: 10px 12px; gap: 12px">
+            <span class="thumb {{it.c}}" style="width: 44px; height: 44px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"></path><path d="M4 7.5l8 4.5 8-4.5M12 12v9"></path></svg></span>
+            <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px"><span style="font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{it.name}}</span><span class="mut" style="font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{it.path}}</span></span>
+            <span class="id" style="font-size: 11px">{{it.id}}</span>
+          </a>
+        </sc-for>
+      </div>
+    </section>
+  </div>
+  <nav class="tabbar" aria-label="Hauptnavigation">
+    <a class="tab on" href="MobileHome.dc.html" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>Suchen</a>
+    <a class="tab" href="Places.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 4h16v7H4zM4 15h16v5H4z"></path><path d="M9 7.5h6"></path></svg>Orte</a>
+    <a class="fab" href="MobileScan.dc.html" aria-label="Scannen"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"></path></svg></a>
+    <a class="tab" href="MobileAdd.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Neu</a>
+    <a class="tab" href="MobileMore.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>Mehr</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      mode: (this.props.dark ?? false) ? 'dark' : '',
+      items: [
+        { name: 'Akku-Bohrschrauber Makita', path: 'Garage › Regal B › Fach 2', id: 'item-0042', c: 'c1' },
+        { name: 'Lötstation Ersa i-CON', path: 'Arbeitszimmer › Werkbank', id: 'item-0198', c: 'c2' },
+        { name: 'Lichterkette außen, 20 m', path: 'Keller › Regal A', id: 'item-0311', c: 'c3' },
+        { name: 'Ersatzfilter Dunstabzug', path: 'Küche › Hochschrank', id: 'item-0287', c: 'c4' },
+        { name: 'Campingkocher Trangia 27', path: 'Keller › Regal C', id: 'item-0154', c: 'c5' },
+        { name: 'Garantiebeleg Waschmaschine', path: 'Arbeitszimmer › Aktenschrank', id: 'item-0402', c: 'c6' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

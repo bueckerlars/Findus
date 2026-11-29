@@ -1,18 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import FxSvg from "./FxSvg.vue";
-import FxToggle from "./primitives/FxToggle.vue";
-import FxAlert from "./primitives/FxAlert.vue";
-import FxEmptyState from "./primitives/FxEmptyState.vue";
+import FxIcon from "./FxIcon.vue";
 import type { ParseFieldsIssue, TemplateField, TemplateWidget } from "../types/templateFields";
-import {
-  emptyTemplateField,
-  parseTemplateFieldsJson,
-  serializeTemplateFields,
-} from "../types/templateFields";
+import { emptyTemplateField, parseTemplateFieldsJson, serializeTemplateFields } from "../types/templateFields";
 import { formatParseFieldsIssue } from "../utils/fieldValidationMessages";
 
+/** Template field rows per AdminDialogs.dc.html (label / key / type, then options or pattern + range). v-model is the `fields_json` string. */
 const props = defineProps<{
   modelValue: string;
 }>();
@@ -26,8 +20,20 @@ const { t, locale } = useI18n();
 const rows = ref<TemplateField[]>([]);
 const parseIssue = ref<ParseFieldsIssue | null>(null);
 const syncingFromParent = ref(false);
+const newOption = ref<Record<number, string>>({});
 
 const parseErrorText = computed(() => (parseIssue.value ? formatParseFieldsIssue(parseIssue.value, t) : ""));
+/** Row indexes whose key repeats an earlier row. */
+const duplicateAt = computed(() => {
+  const seen = new Set<string>();
+  const dup = new Set<number>();
+  rows.value.forEach((f, i) => {
+    const k = f.key.trim();
+    if (k && seen.has(k)) dup.add(i);
+    seen.add(k);
+  });
+  return dup;
+});
 
 function loadFromProp(s: string) {
   const r = parseTemplateFieldsJson(s);
@@ -46,8 +52,7 @@ function loadFromProp(s: string) {
 watch(
   () => props.modelValue,
   (s) => {
-    const current = serializeTemplateFields(rows.value);
-    if (current === s) return;
+    if (serializeTemplateFields(rows.value) === s) return;
     loadFromProp(s);
   },
   { immediate: true },
@@ -56,8 +61,7 @@ watch(
 watch(
   () => locale.value,
   () => {
-    if (!parseIssue.value) return;
-    parseIssue.value = { ...parseIssue.value };
+    if (parseIssue.value) parseIssue.value = { ...parseIssue.value };
   },
 );
 
@@ -83,9 +87,7 @@ function moveField(index: number, delta: number) {
   const j = index + delta;
   if (j < 0 || j >= rows.value.length) return;
   const next = rows.value.slice();
-  const t = next[index]!;
-  next[index] = next[j]!;
-  next[j] = t;
+  [next[index], next[j]] = [next[j]!, next[index]!];
   rows.value = next;
 }
 
@@ -98,205 +100,139 @@ function onWidgetChange(f: TemplateField, w: TemplateWidget) {
     f.min_int = undefined;
     f.max_int = undefined;
     f.max_len = undefined;
-    if (!f.options?.length) f.options = [{ value: "", label: "" }];
+    f.options = [];
   }
 }
 
-function addOption(f: TemplateField) {
+function addOption(f: TemplateField, i: number) {
+  const v = (newOption.value[i] ?? "").trim();
+  if (!v) return;
   if (!f.options) f.options = [];
-  f.options.push({ value: "", label: "" });
+  if (!f.options.some((o) => o.value === v)) f.options.push({ value: v, label: v });
+  newOption.value[i] = "";
 }
 
-function removeOption(f: TemplateField, optIndex: number) {
-  if (!f.options) return;
-  f.options = f.options.filter((_, i) => i !== optIndex);
+function removeOption(f: TemplateField, oi: number) {
+  f.options = (f.options ?? []).filter((_, i) => i !== oi);
 }
 
-function minIntInput(f: TemplateField, raw: string) {
-  const trimmed = raw.trim();
-  if (trimmed === "") {
-    f.min_int = undefined;
-    return;
-  }
-  const n = Number(trimmed);
-  f.min_int = Number.isFinite(n) ? Math.trunc(n) : undefined;
-}
-
-function maxIntInput(f: TemplateField, raw: string) {
-  const trimmed = raw.trim();
-  if (trimmed === "") {
-    f.max_int = undefined;
-    return;
-  }
-  const n = Number(trimmed);
-  f.max_int = Number.isFinite(n) ? Math.trunc(n) : undefined;
-}
-
-function maxLenInput(f: TemplateField, raw: string) {
-  const trimmed = raw.trim();
-  if (trimmed === "") {
-    f.max_len = undefined;
-    return;
-  }
-  const n = Number(trimmed);
-  f.max_len = Number.isFinite(n) && n > 0 ? Math.trunc(n) : undefined;
+/** Empty string clears the number; `positive` rejects zero and below (max length). */
+function numInput(raw: string, positive = false): number | undefined {
+  const s = raw.trim();
+  if (s === "") return undefined;
+  const n = Number(s);
+  if (!Number.isFinite(n) || (positive && n <= 0)) return undefined;
+  return Math.trunc(n);
 }
 </script>
 
 <template>
-  <div class="space-y-3">
-    <FxAlert v-if="parseErrorText" tone="warning">{{ parseErrorText }}</FxAlert>
-    <div class="space-y-3">
-      <FxEmptyState v-if="!rows.length" :title="$t('templateEditor.empty')" />
+  <div class="flex flex-col">
+    <p v-if="parseErrorText" class="note mb-2">{{ parseErrorText }}</p>
+    <div v-if="rows.length" class="tfe-row tfe-head" aria-hidden="true">
+      <span /><span>{{ $t("templateEditor.label") }}</span><span>{{ $t("templateEditor.key") }}</span><span>{{ $t("templateEditor.type") }}</span><span />
+    </div>
+    <p v-else class="help py-2">{{ $t("templateEditor.empty") }}</p>
 
-      <div v-for="(f, i) in rows" :key="i" class="rounded-xl border border-zinc-200/90 bg-white p-4 shadow-sm">
-        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <span class="text-xs font-semibold uppercase tracking-wide text-zinc-400">{{ $t("templateEditor.fieldN", { n: i + 1 }) }}</span>
-          <div class="flex flex-wrap items-center gap-1">
-            <button
-              type="button"
-              class="rounded-lg border border-zinc-200 px-2 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-50 disabled:opacity-40"
-              :disabled="i === 0"
-              :aria-label="$t('templateEditor.moveUp')"
-              @click="moveField(i, -1)"
-            >
-              {{ $t("common.up") }}
-            </button>
-            <button
-              type="button"
-              class="rounded-lg border border-zinc-200 px-2 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-50 disabled:opacity-40"
-              :disabled="i === rows.length - 1"
-              :aria-label="$t('templateEditor.moveDown')"
-              @click="moveField(i, 1)"
-            >
-              {{ $t("common.down") }}
-            </button>
-            <button
-              type="button"
-              class="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50"
-              @click="removeField(i)"
-            >
-              <FxSvg name="trash" class="h-3.5 w-3.5" />
-              {{ $t("common.remove") }}
-            </button>
-          </div>
-        </div>
-
-        <div class="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label class="fx-label" :for="`tfk-${i}`">{{ $t("templateEditor.key") }}</label>
-            <input :id="`tfk-${i}`" v-model="f.key" class="fx-input font-mono text-sm" :placeholder="$t('templateEditor.keyPh')" />
-          </div>
-          <div>
-            <label class="fx-label" :for="`tfl-${i}`">{{ $t("templateEditor.label") }}</label>
-            <input :id="`tfl-${i}`" v-model="f.label" class="fx-input text-sm" :placeholder="$t('templateEditor.labelPh')" />
-          </div>
-          <div>
-            <label class="fx-label" :for="`tfw-${i}`">{{ $t("templateEditor.widget") }}</label>
-            <select
-              :id="`tfw-${i}`"
-              class="fx-input text-sm"
-              :value="f.widget"
-              @change="onWidgetChange(f, ($event.target as HTMLSelectElement).value as TemplateWidget)"
-            >
-              <option value="text">{{ $t("templateEditor.widgetText") }}</option>
-              <option value="select">{{ $t("templateEditor.widgetSelect") }}</option>
-            </select>
-          </div>
-          <div class="flex items-end pb-1">
-            <FxToggle v-model="f.required" :label="$t('common.required')" :input-id="`tfreq-${i}`" />
-          </div>
-        </div>
-
-        <div class="mt-3">
-          <label class="fx-label" :for="`tfp-${i}`">{{ $t("templateEditor.placeholder") }}</label>
-          <input :id="`tfp-${i}`" v-model="f.placeholder" class="fx-input text-sm" :placeholder="$t('templateEditor.placeholderPh')" />
-        </div>
-
-        <template v-if="f.widget === 'text'">
-          <div class="mt-3 grid gap-3 sm:grid-cols-2">
-            <div class="sm:col-span-2">
-              <label class="fx-label" :for="`tfpat-${i}`">{{ $t("templateEditor.pattern") }}</label>
-              <input
-                :id="`tfpat-${i}`"
-                v-model="f.pattern"
-                class="fx-input font-mono text-sm"
-                :placeholder="$t('templateEditor.patternPh')"
-                spellcheck="false"
-              />
-            </div>
-            <div>
-              <label class="fx-label" :for="`tfmin-${i}`">{{ $t("templateEditor.minInt") }}</label>
-              <input
-                :id="`tfmin-${i}`"
-                class="fx-input text-sm"
-                :value="f.min_int === undefined ? '' : String(f.min_int)"
-                inputmode="numeric"
-                :placeholder="$t('common.optional')"
-                @input="minIntInput(f, ($event.target as HTMLInputElement).value)"
-              />
-            </div>
-            <div>
-              <label class="fx-label" :for="`tfmax-${i}`">{{ $t("templateEditor.maxInt") }}</label>
-              <input
-                :id="`tfmax-${i}`"
-                class="fx-input text-sm"
-                :value="f.max_int === undefined ? '' : String(f.max_int)"
-                inputmode="numeric"
-                :placeholder="$t('common.optional')"
-                @input="maxIntInput(f, ($event.target as HTMLInputElement).value)"
-              />
-            </div>
-            <div>
-              <label class="fx-label" :for="`tfml-${i}`">{{ $t("templateEditor.maxLen") }}</label>
-              <input
-                :id="`tfml-${i}`"
-                class="fx-input text-sm"
-                :value="f.max_len === undefined ? '' : String(f.max_len)"
-                inputmode="numeric"
-                :placeholder="$t('templateEditor.maxLenPh')"
-                @input="maxLenInput(f, ($event.target as HTMLInputElement).value)"
-              />
-            </div>
+    <template v-for="(f, i) in rows" :key="i">
+      <div class="tfe-row">
+        <span class="flex flex-col">
+          <button type="button" class="btn ghost icon sm !h-5 !w-7" :disabled="i === 0" :aria-label="$t('templateEditor.moveUp')" @click="moveField(i, -1)"><FxIcon name="chevronUp" :size="14" /></button>
+          <button type="button" class="btn ghost icon sm !h-5 !w-7" :disabled="i === rows.length - 1" :aria-label="$t('templateEditor.moveDown')" @click="moveField(i, 1)"><FxIcon name="chevronDown" :size="14" /></button>
+        </span>
+        <input v-model="f.label" class="inp" :aria-label="$t('templateEditor.label') + ' ' + (i + 1)" :placeholder="$t('templateEditor.labelPh')" />
+        <input v-model="f.key" class="inp mono" :class="{ err: duplicateAt.has(i) }" style="font-size: 14px" :aria-label="$t('templateEditor.key') + ' ' + (i + 1)" :placeholder="$t('templateEditor.keyPh')" spellcheck="false" />
+        <select class="inp" :value="f.widget" :aria-label="$t('templateEditor.type') + ' ' + (i + 1)" @change="onWidgetChange(f, ($event.target as HTMLSelectElement).value as TemplateWidget)">
+          <option value="text">{{ $t("templateEditor.widgetText") }}</option>
+          <option value="select">{{ $t("templateEditor.widgetSelect") }}</option>
+        </select>
+        <button type="button" class="btn ghost icon" :aria-label="$t('templateEditor.removeField', { n: i + 1 })" @click="removeField(i)"><FxIcon name="close" /></button>
+      </div>
+      <p v-if="duplicateAt.has(i)" class="ferr tfe-sub !mt-0">{{ $t("templateEditor.duplicateKey", { key: f.key.trim() }) }}</p>
+      <div class="tfe-sub tfe-panel">
+        <template v-if="f.widget === 'select'">
+          <span class="flabel text-[13px]">{{ $t("templateEditor.options") }}</span>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span v-for="(o, oi) in f.options || []" v-show="o.value || o.label" :key="oi" class="lbl">
+              {{ o.label || o.value }}
+              <button type="button" class="cursor-pointer border-0 bg-transparent p-0 text-inherit" :aria-label="$t('templateEditor.removeOption', { name: o.label || o.value })" @click="removeOption(f, oi)">×</button>
+            </span>
+            <input
+              v-model="newOption[i]"
+              class="inp"
+              style="width: 160px; height: 28px; font-size: 14px"
+              :aria-label="$t('templateEditor.addValue')"
+              :placeholder="$t('templateEditor.addValue')"
+              @keydown.enter.prevent="addOption(f, i)"
+              @blur="addOption(f, i)"
+            />
           </div>
         </template>
-
-        <div v-else class="mt-3 space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-semibold uppercase tracking-wide text-zinc-400">{{ $t("templateEditor.options") }}</span>
-            <button
-              type="button"
-              class="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-xs font-semibold text-zinc-700 hover:border-sky-200 hover:bg-sky-50/70"
-              @click="addOption(f)"
-            >
-              <FxSvg name="plus" />
-              {{ $t("templateEditor.addOption") }}
-            </button>
+        <div v-else class="grid grid-cols-3 gap-2.5">
+          <div class="field col-span-3">
+            <label class="!text-[13px]" :for="`tfpat-${i}`">{{ $t("templateEditor.pattern") }}</label>
+            <input :id="`tfpat-${i}`" v-model="f.pattern" class="inp mono" style="font-size: 13px" spellcheck="false" />
           </div>
-          <div v-for="(opt, oi) in f.options || []" :key="oi" class="flex flex-col gap-2 rounded-lg border border-zinc-100 bg-zinc-50/50 p-3 sm:flex-row sm:items-center">
-            <input v-model="opt.value" class="fx-input flex-1 font-mono text-sm" :placeholder="$t('templateEditor.valuePh')" />
-            <input v-model="opt.label" class="fx-input flex-1 text-sm" :placeholder="$t('templateEditor.optionLabelPh')" />
-            <button
-              type="button"
-              class="shrink-0 self-end rounded-lg px-2 py-1 text-xs font-medium text-zinc-500 hover:bg-red-50 hover:text-red-700 sm:self-center"
-              :disabled="(f.options?.length ?? 0) <= 1"
-              @click="removeOption(f, oi)"
-            >
-              {{ $t("common.remove") }}
-            </button>
+          <div class="field">
+            <label class="!text-[13px]" :for="`tfmin-${i}`">{{ $t("templateEditor.minInt") }}</label>
+            <input :id="`tfmin-${i}`" class="inp" inputmode="numeric" placeholder="–" :value="f.min_int ?? ''" @input="f.min_int = numInput(($event.target as HTMLInputElement).value)" />
+          </div>
+          <div class="field">
+            <label class="!text-[13px]" :for="`tfmax-${i}`">{{ $t("templateEditor.maxInt") }}</label>
+            <input :id="`tfmax-${i}`" class="inp" inputmode="numeric" placeholder="–" :value="f.max_int ?? ''" @input="f.max_int = numInput(($event.target as HTMLInputElement).value)" />
+          </div>
+          <div class="field">
+            <label class="!text-[13px]" :for="`tfml-${i}`">{{ $t("templateEditor.maxLen") }}</label>
+            <input :id="`tfml-${i}`" class="inp" inputmode="numeric" placeholder="–" :value="f.max_len ?? ''" @input="f.max_len = numInput(($event.target as HTMLInputElement).value, true)" />
           </div>
         </div>
+        <label class="flex items-center gap-2.5 text-[14px]"><input v-model="f.required" type="checkbox" class="cb" /> {{ $t("common.required") }}</label>
       </div>
+    </template>
 
-      <button
-        type="button"
-        class="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-300 bg-zinc-50/50 px-4 py-3 text-sm font-medium text-zinc-700 hover:border-sky-300 hover:bg-sky-50/50 hover:text-sky-900"
-        @click="addField"
-      >
-        <FxSvg name="plus" />
-        {{ $t("templateEditor.addField") }}
-      </button>
-    </div>
+    <div><button type="button" class="btn ghost sm" @click="addField">+ {{ $t("templateEditor.addField") }}</button></div>
   </div>
 </template>
 
+<style scoped>
+.tfe-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1.2fr) 40px;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--line-2);
+}
+.tfe-head {
+  border-top: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.tfe-sub {
+  margin: 0 0 10px 38px;
+}
+.tfe-panel {
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+@media (max-width: 640px) {
+  .tfe-row {
+    grid-template-columns: 28px minmax(0, 1fr) 40px;
+  }
+  .tfe-row > :nth-child(3),
+  .tfe-row > :nth-child(4) {
+    grid-column: 2 / 3;
+  }
+  .tfe-head {
+    display: none;
+  }
+  .tfe-sub {
+    margin-left: 0;
+  }
+}
+</style>

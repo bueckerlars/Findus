@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Findus Anmelden</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/10e7ac11ab3913b95c22a7c8b37bec41">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="fx" style="min-height: 820px; display: flex; align-items: center; justify-content: center; padding: 48px 16px">
+  <div style="width: 100%; max-width: 380px; display: flex; flex-direction: column; align-items: center; gap: 24px">
+    <svg class="logo" width="52" height="52" viewBox="0 0 28 28" aria-hidden="true"><rect class="lg-bg" width="28" height="28" rx="7"></rect><path class="lg-f" d="M9.5 7h9.5v3.4h-5.6v2.5h4.8v3.3h-4.8V21H9.5z"></path></svg>
+    <h1 class="h1" style="font-size: 26px; text-align: center">Bei Findus anmelden</h1>
+    <form class="panel raised" style="width: 100%; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+      <div role="alert" class="note" style="background: var(--danger-soft); color: var(--danger-text)">Benutzername oder Passwort stimmt nicht.</div>
+      <div class="field"><label for="u">Benutzername</label><input id="u" class="inp" value="lars" autocomplete="username"></div>
+      <div class="field">
+        <div style="display: flex; justify-content: space-between; align-items: baseline"><label for="p">Passwort</label><button type="button" class="btn ghost sm" style="height: 24px; padding: 0 6px; font-size: 13px">Anzeigen</button></div>
+        <input id="p" class="inp focus" type="password" value="geheimgeheim" autocomplete="current-password">
+      </div>
+      <button type="submit" class="btn pri lg" style="width: 100%; margin-top: 4px">Anmelden</button>
+    </form>
+    <p class="help" style="text-align: center">Noch kein Konto? <a href="Register.dc.html" style="color: var(--accent-text); font-weight: 650">Registrieren</a></p>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

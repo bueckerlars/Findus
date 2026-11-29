@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Findus Start</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/10e7ac11ab3913b95c22a7c8b37bec41">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0} .qa{display:flex;align-items:center;gap:14px;padding:16px;border-radius:12px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--sh-1)} .qa:hover{box-shadow:var(--sh-2)}</style>
+</helmet>
+<div class="fx shell {{mode}}" style="min-height: 960px">
+  <nav class="side" aria-label="Hauptnavigation">
+    <a class="brand" href="Main.dc.html"><svg class="logo" width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><rect class="lg-bg" width="28" height="28" rx="7"></rect><path class="lg-f" d="M9.5 7h9.5v3.4h-5.6v2.5h4.8v3.3h-4.8V21H9.5z"></path></svg>Findus</a>
+    <a class="nav on" href="Main.dc.html" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>Suchen</a>
+    <a class="nav" href="Places.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 4h16v7H4zM4 15h16v5H4z"></path><path d="M9 7.5h6"></path></svg>Orte<span class="cnt">19</span></a>
+    <a class="nav" href="Items.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"></path><path d="M4 7.5l8 4.5 8-4.5M12 12v9"></path></svg>Artikel<span class="cnt">412</span></a>
+    <a class="nav" href="MobileScan.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"></path></svg>Scannen</a>
+    <a class="nav" href="Tools.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2"></path><path d="M7 14h10v6H7z"></path></svg>Werkzeuge</a>
+    <div class="grow"></div>
+    <a class="nav" href="Settings.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg>Einstellungen</a>
+    <a class="me" href="Settings.dc.html"><span class="av">L</span>lars<span style="margin-left: auto; font-size: 12px; font-weight: 500; color: var(--side-muted)">Admin</span></a>
+  </nav>
+
+  <main class="main" style="padding-top: 28px">
+    <div class="wrap" style="gap: 28px">
+      <section class="hero" aria-labelledby="ht" style="padding: 32px 32px 28px; display: flex; flex-direction: column; gap: 18px">
+        <div><p style="margin: 0 0 4px; font-size: 15px; color: var(--hero-muted)">Hallo lars</p><h1 id="ht" class="h1" style="font-size: 36px">Was suchst du?</h1></div>
+        <label for="q" style="display: flex; align-items: center; gap: 12px; height: 60px; padding: 0 18px; background: var(--surface); color: var(--ink); border-radius: 12px; box-shadow: var(--sh-2)">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true" style="color: var(--accent)"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+          <input id="q" type="search" placeholder="Name, Label, Ort oder ID" style="flex: 1; min-width: 0; border: 0; outline: 0; font-size: 18px; color: var(--ink); background: transparent">
+          <span class="kbd">⌘K</span>
+        </label>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+          <span style="font-size: 14px; color: var(--hero-muted); margin-right: 2px">Labels</span>
+          <button type="button" class="hchip"><span class="dot" style="color: var(--t1i)"></span>Werkzeug</button>
+          <button type="button" class="hchip"><span class="dot" style="color: var(--t2i)"></span>Elektronik</button>
+          <button type="button" class="hchip"><span class="dot" style="color: var(--t4i)"></span>Camping</button>
+          <button type="button" class="hchip"><span class="dot" style="color: var(--t3i)"></span>Saisonal</button>
+          <button type="button" class="hchip"><span class="dot" style="color: var(--t5i)"></span>Dokumente</button>
+        </div>
+      </section>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px">
+        <a href="MobileScan.dc.html" class="qa"><span class="ic" style="background: var(--sun); color: var(--sun-ink)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"></path></svg></span><span><span style="display: block; font-weight: 650">Scannen</span><span class="mut" style="font-size: 13px">QR-Etikett lesen</span></span></a>
+        <a href="CreateItem.dc.html" class="qa"><span class="ic c4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></span><span><span style="display: block; font-weight: 650">Artikel anlegen</span><span class="mut" style="font-size: 13px">Foto, Name, Ort</span></span></a>
+        <a href="SmallDialogs.dc.html" class="qa"><span class="ic c1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 4h16v7H4zM4 15h16v5H4z"></path><path d="M9 7.5h6"></path></svg></span><span><span style="display: block; font-weight: 650">Ort anlegen</span><span class="mut" style="font-size: 13px">Raum, Regal, Kiste</span></span></a>
+        <a href="Tools.dc.html" class="qa"><span class="ic c2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2"></path><path d="M7 14h10v6H7z"></path></svg></span><span><span style="display: block; font-weight: 650">Etiketten drucken</span><span class="mut" style="font-size: 13px">Niimbot oder A4</span></span></a>
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start">
+        <section aria-labelledby="r" class="panel" style="flex: 2 1 520px; min-width: 0; overflow: hidden">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; padding: 18px 16px 14px"><h2 id="r" class="h2">Zuletzt bearbeitet</h2><a href="Items.dc.html" style="font-size: 14px; font-weight: 600; color: var(--accent-text)">Alle 412 Artikel</a></div>
+          <sc-for list="{{items}}" as="it" hint-placeholder-count="6">
+            <a class="row" href="Item.dc.html">
+              <span class="thumb {{it.c}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"></path><path d="M4 7.5l8 4.5 8-4.5M12 12v9"></path></svg></span>
+              <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{it.name}}</span><span class="mut" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{it.path}}</span></span>
+              <span class="lbl {{it.lc}}"><span class="dot"></span>{{it.label}}</span>
+              <span class="id">{{it.id}}</span>
+            </a>
+          </sc-for>
+        </section>
+        <section aria-labelledby="o" style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; padding: 18px 4px 6px"><h2 id="o" class="h2">Orte</h2><a href="Places.dc.html" style="font-size: 14px; font-weight: 600; color: var(--accent-text)">Alle anzeigen</a></div>
+          <sc-for list="{{places}}" as="p" hint-placeholder-count="5">
+            <a href="Location.dc.html" class="panel" style="display: flex; align-items: center; gap: 12px; padding: 12px">
+              <span class="ic {{p.c}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 4h16v7H4zM4 15h16v5H4z"></path><path d="M9 7.5h6"></path></svg></span>
+              <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 16px; font-weight: 600">{{p.name}}</span><span class="mut" style="display: block; margin-top: 2px; font-size: 13px">{{p.meta}}</span></span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true" style="color: var(--muted)"><path d="M9 6l6 6-6 6"></path></svg>
+            </a>
+          </sc-for>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1280,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      mode: (this.props.dark ?? false) ? 'dark' : '',
+      items: [
+        { name: 'Akku-Bohrschrauber Makita DDF485', path: 'Garage › Regal B › Fach 2', id: 'item-0042', c: 'c1', label: 'Werkzeug', lc: 'c1' },
+        { name: 'Lötstation Ersa i-CON', path: 'Arbeitszimmer › Werkbank', id: 'item-0198', c: 'c2', label: 'Elektronik', lc: 'c2' },
+        { name: 'Lichterkette außen, 20 m', path: 'Keller › Regal A › Kiste „Weihnachten“', id: 'item-0311', c: 'c3', label: 'Saisonal', lc: 'c3' },
+        { name: 'Ersatzfilter Dunstabzug (2 Stück)', path: 'Küche › Hochschrank oben', id: 'item-0287', c: 'c4', label: 'Haushalt', lc: 'c4' },
+        { name: 'Campingkocher Trangia 27', path: 'Keller › Regal C', id: 'item-0154', c: 'c5', label: 'Camping', lc: 'c4' },
+        { name: 'Garantiebeleg Waschmaschine', path: 'Arbeitszimmer › Aktenschrank › Ordner 3', id: 'item-0402', c: 'c6', label: 'Dokumente', lc: 'c5' }
+      ],
+      places: [
+        { name: 'Garage', meta: '2 Unterorte · 86 Artikel', c: 'c1' },
+        { name: 'Keller', meta: '3 Unterorte · 143 Artikel', c: 'c4' },
+        { name: 'Arbeitszimmer', meta: '4 Unterorte · 97 Artikel', c: 'c5' },
+        { name: 'Küche', meta: '5 Unterorte · 61 Artikel', c: 'c2' },
+        { name: 'Dachboden', meta: '25 Artikel', c: 'c3' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

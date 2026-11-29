@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Findus Artikel bearbeiten</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/10e7ac11ab3913b95c22a7c8b37bec41">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="fx shell" style="min-height: 1120px">
+  <nav class="side" aria-label="Hauptnavigation">
+    <a class="brand" href="Main.dc.html"><svg class="logo" width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><rect class="lg-bg" width="28" height="28" rx="7"></rect><path class="lg-f" d="M9.5 7h9.5v3.4h-5.6v2.5h4.8v3.3h-4.8V21H9.5z"></path></svg>Findus</a>
+    <a class="nav" href="Main.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>Suchen</a>
+    <a class="nav" href="Places.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 4h16v7H4zM4 15h16v5H4z"></path><path d="M9 7.5h6"></path></svg>Orte</a>
+    <a class="nav on" href="Items.dc.html" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"></path><path d="M4 7.5l8 4.5 8-4.5M12 12v9"></path></svg>Artikel<span class="cnt">412</span></a>
+    <a class="nav" href="MobileScan.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"></path></svg>Scannen</a>
+    <a class="nav" href="Tools.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2"></path><path d="M7 14h10v6H7z"></path></svg>Werkzeuge</a>
+    <div class="grow"></div>
+    <a class="nav" href="Settings.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg>Einstellungen</a>
+  </nav>
+
+  <main class="main" style="padding-bottom: 0; display: flex; flex-direction: column">
+    <form class="wrap" style="flex: 1; width: 100%; padding-bottom: 40px">
+      <div style="display: flex; align-items: center; gap: 10px">
+        <span class="id">item-0042</span>
+        <span class="mut">Bearbeiten</span>
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start">
+        <div style="flex: 0 0 200px; max-width: 200px; display: flex; flex-direction: column; gap: 10px">
+          <div role="img" aria-label="Foto: Akku-Bohrschrauber" class="c1" style="aspect-ratio: 1 / 1; border-radius: 10px; display: flex; align-items: center; justify-content: center">
+            <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.1" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"></path><path d="M4 7.5l8 4.5 8-4.5M12 12v9"></path></svg>
+          </div>
+          <div style="display: flex; gap: 8px"><button type="button" class="btn" style="flex: 1">Foto ersetzen</button><button type="button" class="btn ghost" style="color: var(--danger-text)">Entfernen</button></div>
+          <p class="help">Bild hierher ziehen oder einfügen. Große Fotos werden vor dem Hochladen verkleinert.</p>
+        </div>
+
+        <div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 22px">
+          <div class="field"><label for="nm">Name</label><input id="nm" class="inp focus" value="Akku-Bohrschrauber Makita DDF485" style="height: 48px; font-size: 18px; font-weight: 600"></div>
+
+          <div class="field">
+            <span class="flabel">Labels</span>
+            <div class="inp" style="height: auto; min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px">
+              <span class="lbl" style="padding-right: 4px">Werkzeug <button type="button" class="btn ghost icon" aria-label="Label Werkzeug entfernen" style="width: 22px; height: 22px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true" style="width: 14px; height: 14px"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></span>
+              <span class="lbl" style="padding-right: 4px">Akku 18 V <button type="button" class="btn ghost icon" aria-label="Label Akku 18 V entfernen" style="width: 22px; height: 22px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true" style="width: 14px; height: 14px"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></span>
+              <input aria-label="Label suchen oder neu anlegen" placeholder="Label hinzufügen" style="flex: 1; min-width: 120px; border: 0; outline: 0; background: transparent; font-size: 15px; color: var(--ink)">
+            </div>
+          </div>
+
+          <div class="field"><label for="ds">Beschreibung</label><textarea id="ds" class="inp">Ohne Akku. Die zwei 5-Ah-Akkus und das Ladegerät liegen in der grauen Makpac-Kiste im selben Fach.</textarea></div>
+
+          <section aria-labelledby="pp" style="display: flex; flex-direction: column; gap: 14px; padding-top: 18px; border-top: 1px solid var(--line)">
+            <div style="display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap">
+              <h2 id="pp" class="h2" style="flex: 1">Eigenschaften</h2>
+              <div class="field" style="width: 240px"><label for="tp">Vorlage</label><select id="tp" class="inp"><option>Elektrowerkzeug</option><option>Keine Vorlage</option></select></div>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px 18px">
+              <div class="field"><label for="f1">Hersteller</label><select id="f1" class="inp"><option>Makita</option><option>Bosch</option><option>Metabo</option></select></div>
+              <div class="field"><label for="f2">Modell</label><input id="f2" class="inp" value="DDF485Z"></div>
+              <div class="field"><label for="f3">Seriennummer</label><input id="f3" class="inp err mono" value="0458213" style="font-size: 14px"><span class="ferr">Muss 8 Zeichen haben, zum Beispiel 0458213Y.</span></div>
+              <div class="field"><label for="f4">Gekauft am</label><input id="f4" class="inp" value="12.03.2024"></div>
+              <div class="field"><label for="f5">Garantie (Jahre)</label><input id="f5" class="inp" value="3"></div>
+              <div class="field"><label for="f6">Preis</label><input id="f6" class="inp" value="129,00 €"></div>
+            </div>
+          </section>
+
+          <section aria-labelledby="ex" style="display: flex; flex-direction: column; gap: 10px">
+            <h2 id="ex" class="h2">Eigene Felder</h2>
+            <p class="help" style="margin-top: -4px">Für Angaben, die die Vorlage nicht hat.</p>
+            <div style="display: flex; gap: 8px; align-items: center">
+              <input class="inp" aria-label="Feldname" value="Akkutyp" style="flex: 1">
+              <input class="inp" aria-label="Wert" value="BL1850B" style="flex: 2">
+              <button type="button" class="btn ghost icon" aria-label="Feld Akkutyp entfernen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+            </div>
+            <button type="button" class="btn ghost sm" style="align-self: flex-start">+ Feld hinzufügen</button>
+          </section>
+        </div>
+      </div>
+    </form>
+
+    <div style="position: sticky; bottom: 0; margin: 0 calc(-1 * clamp(20px, 4vw, 56px)); padding: 14px clamp(20px, 4vw, 56px); background: var(--surface); border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+      <span class="mut" style="flex: 1">3 Änderungen, 1 Feld braucht Korrektur</span>
+      <a href="Item.dc.html" class="btn ghost">Verwerfen</a>
+      <button type="button" class="btn pri" disabled>Speichern</button>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1120}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

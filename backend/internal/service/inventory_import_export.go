@@ -209,6 +209,11 @@ func importOneLocation(ctx context.Context, s *Inventory, l domain.Location, res
 	if !domain.ValidID(id) {
 		return fmt.Errorf("%w: location id %q (allowed: letters, digits, - and _)", domain.ErrValidation, id)
 	}
+	icon, err := domain.NormalizeLocationIcon(l.Icon)
+	if err != nil {
+		return fmt.Errorf("location %q: %w", id, err)
+	}
+	l.Icon = icon
 	pid := l.ParentID
 	if pid != nil && strings.TrimSpace(*pid) == "" {
 		pid = nil
@@ -252,6 +257,7 @@ func importOneLocation(ctx context.Context, s *Inventory, l domain.Location, res
 	}
 	cur.Name = strings.TrimSpace(l.Name)
 	cur.Description = l.Description
+	cur.Icon = l.Icon
 	cur.ParentID = pid
 	cur.UpdatedAt = time.Now().UTC()
 	if err := s.Locations.Update(ctx, cur); err != nil {

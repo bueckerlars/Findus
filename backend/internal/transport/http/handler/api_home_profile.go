@@ -66,7 +66,16 @@ func (s *Server) APIHome(w http.ResponseWriter, r *http.Request) {
 	type locRow struct {
 		Location         domain.Location `json:"location"`
 		SubLocationCount int64           `json:"sub_location_count"`
-		RecentlyAdded    bool            `json:"recently_added"`
+		// ItemCount counts items in this location and all its sub-locations.
+		ItemCount     int64 `json:"item_count"`
+		RecentlyAdded bool  `json:"recently_added"`
+	}
+	var itemTotals map[string]int64
+	if len(rootLocs) > 0 {
+		var err error
+		if itemTotals, err = s.locationItemTotals(ctx); err != nil {
+			s.Log.Error("home location item counts", "err", err)
+		}
 	}
 	locRows := make([]locRow, 0, len(rootLocs))
 	for _, loc := range rootLocs {
@@ -75,7 +84,7 @@ func (s *Server) APIHome(w http.ResponseWriter, r *http.Request) {
 			subN = childCounts[loc.ID]
 		}
 		locRows = append(locRows, locRow{
-			Location: loc, SubLocationCount: subN,
+			Location: loc, SubLocationCount: subN, ItemCount: itemTotals[loc.ID],
 			RecentlyAdded: recentlyCreated(loc.CreatedAt, loc.UpdatedAt),
 		})
 	}
@@ -215,10 +224,12 @@ func (s *Server) removeUserAvatarFile(ctx context.Context, u2 *domain.User) {
 }
 
 type apiProfileThemePatchReq struct {
-	Theme string `json:"theme"`
+	Theme *string `json:"theme"`
+	Nav   *string `json:"nav"`
 }
 
-// APIProfileThemePatch sets ui_theme for the current user (no password).
+// APIProfileThemePatch sets the UI preferences of the current user (no password):
+// "theme" (see domain.NormalizeUITheme) and/or "nav" (see domain.NormalizeUINav). Omitted fields stay unchanged.
 func (s *Server) APIProfileThemePatch(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPatch {
 		s.writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
@@ -235,9 +246,20 @@ func (s *Server) APIProfileThemePatch(w http.ResponseWriter, r *http.Request) {
 		s.writeJSONError(w, http.StatusBadRequest, "invalid json")
 		return
 	}
-	theme := strings.TrimSpace(req.Theme)
-	if !domain.ValidUITheme(theme) {
-		s.writeJSONError(w, http.StatusBadRequest, "Invalid theme.")
+	if req.Theme == nil && req.Nav == nil {
+		s.writeJSONError(w, http.StatusBadRequest, "Nothing to update.")
+		return
+	}
+	var theme string
+	if req.Theme != nil {
+		theme = strings.TrimSpace(*req.Theme)
+		if !domain.ValidUITheme(theme) {
+			s.writeJSONError(w, http.StatusBadRequest, "Invalid theme.")
+			return
+		}
+	}
+	if req.Nav != nil && len(*req.Nav) > 200 {
+		s.writeJSONError(w, http.StatusBadRequest, "Invalid navigation.")
 		return
 	}
 	fresh, err := s.Users.GetByID(ctx, u.ID)
@@ -245,7 +267,12 @@ func (s *Server) APIProfileThemePatch(w http.ResponseWriter, r *http.Request) {
 		s.writeJSONError(w, http.StatusInternalServerError, "Could not load profile.")
 		return
 	}
-	fresh.UITheme = theme
+	if req.Theme != nil {
+		fresh.UITheme = domain.NormalizeUITheme(theme)
+	}
+	if req.Nav != nil {
+		fresh.UINav = domain.NormalizeUINav(*req.Nav)
+	}
 	fresh.UpdatedAt = time.Now().UTC()
 	if err := s.Users.Update(ctx, fresh); err != nil {
 		s.Log.Error("profile theme", "err", err)

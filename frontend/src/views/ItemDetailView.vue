@@ -1,20 +1,29 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, computed, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { shrinkPhoto } from "../utils/photo";
-import { api, patchJson, postJson } from "../api";
+import { templateFieldError, type RuleField } from "../utils/templateFieldValidation";
+import { api, postJson } from "../api";
 import { useSession } from "../session";
-import LocationPicker from "../components/LocationPicker.vue";
-import { PERM_ITEMS_WRITE } from "../permissions";
-import FxModal from "../components/FxModal.vue";
-import FxSvg, { type FxIconName } from "../components/FxSvg.vue";
-import FxQrMenuButton from "../components/FxQrMenuButton.vue";
+import { PERM_ITEMS_WRITE, PERM_LABELS_WRITE } from "../permissions";
 import { confirmAlert } from "../composables/useAlertDialog";
 import { toast } from "../composables/useToast";
 import { setItemDetailCommandHandlers } from "../composables/useItemDetailCommandBridge";
+import FxIcon from "../components/FxIcon.vue";
+import FxQrMenuButton from "../components/FxQrMenuButton.vue";
+import NiimbotPrintModal from "../components/NiimbotPrintModal.vue";
+import MoveDialog from "../components/MoveDialog.vue";
+import FxDropdownMenu from "../components/primitives/FxDropdownMenu.vue";
+import FxDropdownItem from "../components/primitives/FxDropdownItem.vue";
+import FxDropdownSeparator from "../components/primitives/FxDropdownSeparator.vue";
 import FxAlert from "../components/primitives/FxAlert.vue";
 import FxSkeleton from "../components/primitives/FxSkeleton.vue";
+import ItemDocuments, { type ItemAttachment } from "../components/item/ItemDocuments.vue";
+import LabelTokenInput from "../components/item/LabelTokenInput.vue";
+import LabelPicker from "../components/item/LabelPicker.vue";
+import PhotoViewer from "../components/item/PhotoViewer.vue";
+import TemplateFieldInput from "../components/item/TemplateFieldInput.vue";
 
 type Item = {
   ID: string;
@@ -22,36 +31,20 @@ type Item = {
   Description: string;
   LocationID: string;
   TemplateType: string;
+  CreatedAt?: string;
+  UpdatedAt?: string;
 };
 type Label = { ID: string; Name: string; Color: string };
 type PathEl = { ID: string; Name: string };
 type AttrRow = { Key: string; Label: string; DisplayValue: string; RawValue: string };
 type KV = { K: string; V: string };
-type TemplateField = {
-  key: string;
-  label: string;
-  widget: string;
-  required: boolean;
-  placeholder?: string;
-  options?: { value: string; label: string }[];
-};
-
-type ItemAttachment = {
-  ID: string;
-  ItemID: string;
-  OriginalFilename: string;
-  Title: string;
-  MimeType: string;
-  SizeBytes: number;
-  CreatedAt: string;
-  DownloadURL: string;
-};
 
 const route = useRoute();
 const router = useRouter();
 const { isAdmin, can } = useSession();
 const canEditItems = computed(() => isAdmin.value || can(PERM_ITEMS_WRITE));
-const { t } = useI18n();
+const canCreateLabels = computed(() => isAdmin.value || can(PERM_LABELS_WRITE));
+const { t, locale } = useI18n();
 
 const item = ref<Item | null>(null);
 const labels = ref<Label[]>([]);
@@ -59,48 +52,56 @@ const photoUrl = ref("");
 const locationPath = ref<PathEl[]>([]);
 const attrRows = ref<AttrRow[]>([]);
 const systemRows = ref<{ label: string; value: string }[]>([]);
-const qrMenuBtn = ref<{ close: () => void } | null>(null);
+const attachments = ref<ItemAttachment[]>([]);
 
 const editMode = ref(false);
 const editLoading = ref(false);
 const saveBusy = ref(false);
 const saveErr = ref("");
-let editBaseline = "";
+const loadErr = ref("");
 
 const draftName = ref("");
 const draftDesc = ref("");
-const draftLocationId = ref("");
 const allLabelsEdit = ref<Label[]>([]);
-const selectedLabelsEdit = ref<Record<string, boolean>>({});
-const fieldsEdit = ref<TemplateField[]>([]);
+const selectedIds = ref<string[]>([]);
+const fieldsEdit = ref<RuleField[]>([]);
 const fieldValsEdit = ref<Record<string, string>>({});
 const addPairsEdit = ref<{ k: string; v: string }[]>([]);
 const photoFile = ref<File | null>(null);
 const photoPendingPreview = ref<string | null>(null);
-const labelAddMenuOpen = ref(false);
-const labelPickerRoot = ref<HTMLElement | null>(null);
+const photoRemove = ref(false);
+const photoInput = ref<HTMLInputElement | null>(null);
+const photoDrag = ref(false);
+const base = ref({ name: "", desc: "", labels: [] as string[], fields: {} as Record<string, string>, pairs: [] as { k: string; v: string }[] });
 
-const attachments = ref<ItemAttachment[]>([]);
-const attachmentBusy = ref(false);
-const attachmentDragOver = ref(false);
-const attachmentInputRef = ref<HTMLInputElement | null>(null);
+const viewerOpen = ref(false);
+const printOpen = ref(false);
+const moveOpen = ref(false);
+const showAllMobile = ref(false);
 
 const id = computed(() => route.params.id as string);
 const qrPngUrl = computed(() => "/items/" + id.value + "/qr.png");
-const breadcrumbTitle = computed(() => (editMode.value ? draftName.value : item.value?.Name) || "");
-const heroImageSrc = computed(() => photoPendingPreview.value || photoUrl.value);
-const heroThumbSrc = computed(() => photoPendingPreview.value || (photoUrl.value && photoUrl.value + "?size=thumb"));
-const photoViewerOpen = ref(false);
-watch(id, () => (photoViewerOpen.value = false));
+const templateName = computed(() => systemRows.value.find((r) => r.label === "Template")?.value ?? "");
+const viewPhotoSrc = computed(() => photoUrl.value);
+const thumbSrc = computed(() => (photoUrl.value ? photoUrl.value + "?size=thumb" : ""));
+const editPhotoSrc = computed(() => photoPendingPreview.value || (photoRemove.value ? "" : thumbSrc.value));
+const attrPreview = computed(() => attrRows.value.slice(0, 4));
 
+function fmtDate(s?: string): string {
+  if (!s) return "";
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? "" : new Intl.DateTimeFormat(locale.value, { dateStyle: "long" }).format(d);
+}
+const metaLine = computed(() => {
+  const c = fmtDate(item.value?.CreatedAt);
+  const u = fmtDate(item.value?.UpdatedAt);
+  return [c && t("itemDetail.created", { date: c }), u && t("itemDetail.updated", { date: u })].filter(Boolean).join(" ");
+});
+
+watch(id, () => (viewerOpen.value = false));
 watch(photoFile, (f) => {
-  if (photoPendingPreview.value) {
-    URL.revokeObjectURL(photoPendingPreview.value);
-    photoPendingPreview.value = null;
-  }
-  if (f) {
-    photoPendingPreview.value = URL.createObjectURL(f);
-  }
+  if (photoPendingPreview.value) URL.revokeObjectURL(photoPendingPreview.value);
+  photoPendingPreview.value = f ? URL.createObjectURL(f) : null;
 });
 
 async function load() {
@@ -122,33 +123,16 @@ async function load() {
   attachments.value = r.attachments ?? [];
 }
 
-function applyMergedRows(rows: KV[]) {
-  const merged = Object.fromEntries(rows.map((r) => [r.K, r.V]));
-  const tplKeys = new Set(fieldsEdit.value.map((f) => f.key));
-  for (const f of fieldsEdit.value) {
-    fieldValsEdit.value[f.key] = merged[f.key] != null ? String(merged[f.key]) : "";
+async function reload() {
+  try {
+    await load();
+  } catch (e) {
+    toast.error(e instanceof Error ? e.message : t("common.couldNotLoadEditor"));
   }
-  const extras: { k: string; v: string }[] = [];
-  for (const r of rows) {
-    if (!tplKeys.has(r.K)) {
-      extras.push({ k: r.K, v: r.V });
-    }
-  }
-  addPairsEdit.value = extras.length ? extras : [];
 }
 
-function addPairsForSnapshot() {
-  return addPairsEdit.value.filter((r) => r.k.trim() !== "" || r.v.trim() !== "");
-}
-
-function systemRowLabel(label: string): string {
-  const map: Record<string, string> = {
-    "Item ID": t("itemDetail.systemLabels.itemId"),
-    Created: t("itemDetail.systemLabels.created"),
-    "Last updated": t("itemDetail.systemLabels.lastUpdated"),
-    Template: t("itemDetail.systemLabels.template"),
-  };
-  return map[label] ?? label;
+function pairsClean() {
+  return addPairsEdit.value.filter((r) => r.k.trim() !== "" || r.v.trim() !== "").map((r) => ({ k: r.k, v: r.v }));
 }
 
 async function loadEditForm() {
@@ -161,69 +145,91 @@ async function loadEditForm() {
   }>("/api/items/" + id.value + "/edit");
   draftName.value = r.item.Name;
   draftDesc.value = r.item.Description;
-  draftLocationId.value = r.item.LocationID;
   allLabelsEdit.value = r.all_labels ?? [];
-  const sl: Record<string, boolean> = {};
-  for (const lb of r.all_labels) {
-    sl[lb.ID] = !!r.selected_labels?.[lb.ID];
-  }
-  selectedLabelsEdit.value = sl;
-  const ft = await api<{ fields: TemplateField[] }>(
-    "/api/items/new/fields?template_type=" + encodeURIComponent(r.item.TemplateType),
-  );
+  selectedIds.value = (r.all_labels ?? []).filter((lb) => r.selected_labels?.[lb.ID]).map((lb) => lb.ID);
+  const ft = await api<{ fields: RuleField[] }>("/api/items/new/fields?template_type=" + encodeURIComponent(r.item.TemplateType));
   fieldsEdit.value = ft.fields ?? [];
-  fieldValsEdit.value = {};
-  for (const f of ft.fields) {
-    fieldValsEdit.value[f.key] = "";
-  }
-  applyMergedRows(r.additional_rows || []);
+  const merged = Object.fromEntries((r.additional_rows || []).map((x) => [x.K, x.V]));
+  const tplKeys = new Set(fieldsEdit.value.map((f) => f.key));
+  fieldValsEdit.value = Object.fromEntries(fieldsEdit.value.map((f) => [f.key, merged[f.key] != null ? String(merged[f.key]) : ""]));
+  addPairsEdit.value = (r.additional_rows || []).filter((x) => !tplKeys.has(x.K)).map((x) => ({ k: x.K, v: x.V }));
   photoFile.value = null;
-  labelAddMenuOpen.value = false;
+  photoRemove.value = false;
+  base.value = {
+    name: draftName.value,
+    desc: draftDesc.value,
+    labels: [...selectedIds.value],
+    fields: { ...fieldValsEdit.value },
+    pairs: pairsClean(),
+  };
 }
 
-function editSnapshot(): string {
-  const slKeys = Object.keys(selectedLabelsEdit.value).sort();
-  const sl: Record<string, boolean> = {};
-  for (const k of slKeys) sl[k] = !!selectedLabelsEdit.value[k];
-  return JSON.stringify({
-    n: draftName.value,
-    d: draftDesc.value,
-    loc: draftLocationId.value,
-    fv: fieldValsEdit.value,
-    ap: addPairsForSnapshot(),
-    sl,
-  });
-}
+const fieldErrors = computed(() => {
+  const out: Record<string, string> = {};
+  for (const f of fieldsEdit.value) {
+    const e = templateFieldError(f, fieldValsEdit.value[f.key] ?? "", t);
+    if (e) out[f.key] = e;
+  }
+  return out;
+});
+const errorCount = computed(() => Object.keys(fieldErrors.value).length);
 
-function isDirty() {
-  return editMode.value && editSnapshot() !== editBaseline;
-}
+const changeCount = computed(() => {
+  if (!editMode.value) return 0;
+  const b = base.value;
+  let n = 0;
+  if (draftName.value !== b.name) n++;
+  if (draftDesc.value !== b.desc) n++;
+  const cur = new Set(selectedIds.value);
+  const old = new Set(b.labels);
+  for (const x of cur) if (!old.has(x)) n++;
+  for (const x of old) if (!cur.has(x)) n++;
+  for (const f of fieldsEdit.value) if ((fieldValsEdit.value[f.key] ?? "") !== (b.fields[f.key] ?? "")) n++;
+  const p = pairsClean();
+  for (let i = 0; i < Math.max(p.length, b.pairs.length); i++) {
+    if (JSON.stringify(p[i]) !== JSON.stringify(b.pairs[i])) n++;
+  }
+  if (photoFile.value || photoRemove.value) n++;
+  return n;
+});
+const saveDisabled = computed(() => saveBusy.value || changeCount.value === 0 || errorCount.value > 0 || !draftName.value.trim());
+const statusText = computed(() => {
+  const parts: string[] = [];
+  parts.push(changeCount.value === 0 ? t("itemDetail.noChanges") : t("itemDetail.changes", { n: changeCount.value }, changeCount.value));
+  if (errorCount.value) parts.push(t("itemDetail.needsFix", { n: errorCount.value }, errorCount.value));
+  return parts.join(", ");
+});
 
 async function enterEditMode() {
-  if (!canEditItems.value || !item.value) return;
+  if (!canEditItems.value || !item.value || editMode.value) return;
   saveErr.value = "";
   editLoading.value = true;
   try {
     await loadEditForm();
     editMode.value = true;
-    editBaseline = editSnapshot();
   } catch (e) {
-    saveErr.value = e instanceof Error ? e.message : t("common.couldNotLoadEditor");
+    toast.error(e instanceof Error ? e.message : t("common.couldNotLoadEditor"));
   } finally {
     editLoading.value = false;
   }
 }
 
-/** Deep-link / command palette: `/items/:id?edit=1` (same component instance when only query changes). */
+/** Deep link / command palette: `/items/:id?edit=1`. */
 async function applyRouteEditIntent() {
   if (route.query.edit !== "1" || !canEditItems.value || !item.value) return;
   await router.replace({ path: "/items/" + id.value, query: {} });
-  if (editMode.value) return;
   await enterEditMode();
 }
 
+/** Command palette: `/items/:id?print=1` opens the label print dialog. */
+async function applyRoutePrintIntent() {
+  if (route.query.print !== "1" || !item.value) return;
+  await router.replace({ path: "/items/" + id.value, query: {} });
+  printOpen.value = true;
+}
+
 async function exitEditMode() {
-  if (isDirty()) {
+  if (changeCount.value > 0) {
     const ok = await confirmAlert({
       title: t("itemDetail.discardTitle"),
       message: t("itemDetail.discardMsg"),
@@ -234,21 +240,21 @@ async function exitEditMode() {
   }
   editMode.value = false;
   saveErr.value = "";
-  await load();
+  photoFile.value = null;
+  photoRemove.value = false;
+  await reload();
 }
 
 async function saveItem() {
-  if (!item.value || saveBusy.value) return;
+  if (!item.value || saveDisabled.value) return;
   saveErr.value = "";
   saveBusy.value = true;
   const fd = new FormData();
-  fd.append("name", draftName.value);
+  fd.append("name", draftName.value.trim());
   fd.append("description", draftDesc.value);
-  fd.append("location_id", draftLocationId.value);
+  fd.append("location_id", item.value.LocationID);
   fd.append("template_type", item.value.TemplateType);
-  for (const lid of Object.keys(selectedLabelsEdit.value).filter((k) => selectedLabelsEdit.value[k])) {
-    fd.append("label_id", lid);
-  }
+  for (const lid of selectedIds.value) fd.append("label_id", lid);
   for (const row of addPairsEdit.value) {
     const k = row.k.trim();
     if (k !== "") {
@@ -256,15 +262,14 @@ async function saveItem() {
       fd.append("add_v", row.v);
     }
   }
-  for (const f of fieldsEdit.value) {
-    fd.append(f.key, fieldValsEdit.value[f.key] ?? "");
-  }
-  if (photoFile.value) {
-    fd.append("photo", await shrinkPhoto(photoFile.value), photoFile.value.name);
-  }
+  for (const f of fieldsEdit.value) fd.append(f.key, fieldValsEdit.value[f.key] ?? "");
   try {
+    if (photoFile.value) fd.append("photo", await shrinkPhoto(photoFile.value), photoFile.value.name);
+    else if (photoRemove.value) fd.append("remove_photo", "1");
     await api<{ next: string }>("/api/items/" + id.value, { method: "POST", body: fd });
     editMode.value = false;
+    photoFile.value = null;
+    photoRemove.value = false;
     await load();
     toast.success(t("toast.itemSaved"));
   } catch (e) {
@@ -274,19 +279,26 @@ async function saveItem() {
   }
 }
 
+function onPaste(e: ClipboardEvent) {
+  if (!editMode.value) return;
+  const f = Array.from(e.clipboardData?.files ?? []).find((x) => x.type.startsWith("image/"));
+  if (f) setPhoto(f);
+}
 onMounted(async () => {
-  document.addEventListener("pointerdown", onDocPointerDown, true);
-  document.addEventListener("keydown", onGlobalKeydown, true);
-  await load();
+  document.addEventListener("paste", onPaste);
+  try {
+    await load();
+  } catch (e) {
+    loadErr.value = e instanceof Error ? e.message : t("common.couldNotLoadEditor");
+    return;
+  }
   await applyRouteEditIntent();
+  await applyRoutePrintIntent();
 });
 onUnmounted(() => {
-  document.removeEventListener("pointerdown", onDocPointerDown, true);
-  document.removeEventListener("keydown", onGlobalKeydown, true);
+  document.removeEventListener("paste", onPaste);
   setItemDetailCommandHandlers(null);
-  if (photoPendingPreview.value) {
-    URL.revokeObjectURL(photoPendingPreview.value);
-  }
+  if (photoPendingPreview.value) URL.revokeObjectURL(photoPendingPreview.value);
 });
 
 watch(
@@ -296,26 +308,10 @@ watch(
       setItemDetailCommandHandlers(null);
       return;
     }
-    const shared = {
-      downloadQrPng,
-      copyPageLink: copyItemPageLink,
-    };
-    if (!canEditItems.value) {
-      setItemDetailCommandHandlers(shared);
-      return;
-    }
-    if (editMode.value) {
-      setItemDetailCommandHandlers({
-        ...shared,
-        save: () => saveItem(),
-        cancel: () => exitEditMode(),
-      });
-    } else {
-      setItemDetailCommandHandlers({
-        ...shared,
-        deleteItem: () => del(),
-      });
-    }
+    const shared = { downloadQrPng, copyPageLink: copyItemPageLink };
+    if (!canEditItems.value) setItemDetailCommandHandlers(shared);
+    else if (editMode.value) setItemDetailCommandHandlers({ ...shared, save: () => saveItem(), cancel: () => exitEditMode() });
+    else setItemDetailCommandHandlers({ ...shared, deleteItem: () => del() });
   },
   { flush: "post" },
 );
@@ -323,50 +319,30 @@ watch(
 watch(id, async () => {
   editMode.value = false;
   photoFile.value = null;
-  clearAttachmentPick();
-  labelAddMenuOpen.value = false;
-  await load();
+  photoRemove.value = false;
+  showAllMobile.value = false;
+  await reload();
   await applyRouteEditIntent();
+  await applyRoutePrintIntent();
 });
-
-watch(editMode, (ed) => {
-  if (!ed) {
-    clearAttachmentPick();
-  }
-});
-
 watch(
   () => route.query.edit,
   async (edit) => {
-    if (edit !== "1") return;
-    await applyRouteEditIntent();
+    if (edit === "1") await applyRouteEditIntent();
+  },
+);
+watch(
+  () => route.query.print,
+  async (p) => {
+    if (p === "1") await applyRoutePrintIntent();
   },
 );
 
-function onDocPointerDown(e: PointerEvent) {
-  const t = e.target as Node | null;
-  if (labelAddMenuOpen.value) {
-    const lp = labelPickerRoot.value;
-    if (lp && t && !lp.contains(t)) labelAddMenuOpen.value = false;
-  }
-}
-
-function onGlobalKeydown(e: KeyboardEvent) {
-  if (e.key === "Escape") {
-    labelAddMenuOpen.value = false;
-  }
-}
-
-function qrDownloadFilename(): string {
-  const raw = (item.value?.Name || "item").replace(/[^\w\-._\s]+/g, "").trim().replace(/\s+/g, "-");
-  const base = raw.length ? raw.slice(0, 80) : "item";
-  return `findus-${base}-qr.png`;
-}
-
 function downloadQrPng() {
+  const raw = (item.value?.Name || "item").replace(/[^\w\-._\s]+/g, "").trim().replace(/\s+/g, "-");
   const a = document.createElement("a");
   a.href = qrPngUrl.value;
-  a.download = qrDownloadFilename();
+  a.download = `findus-${raw.length ? raw.slice(0, 80) : "item"}-qr.png`;
   a.rel = "noopener";
   document.body.appendChild(a);
   a.click();
@@ -376,16 +352,17 @@ function downloadQrPng() {
 async function copyItemPageLink() {
   try {
     await navigator.clipboard.writeText(window.location.href);
+    toast.success(t("itemDetail.linkCopied"));
   } catch {
-    /* ignore */
+    toast.error(t("apiErr.generic")); // clipboard blocked (insecure origin or permission)
   }
 }
 
 async function del() {
   const ok = await confirmAlert({
     title: t("itemDetail.deleteTitle"),
-    message: t("itemDetail.deleteMsg"),
-    confirmLabel: t("common.delete"),
+    message: t("itemDetail.deleteMsg", { name: item.value?.Name ?? "" }),
+    confirmLabel: t("itemDetail.deleteConfirm"),
     variant: "danger",
   });
   if (!ok) return;
@@ -398,668 +375,377 @@ async function del() {
   }
 }
 
-function onPhotoEdit(e: Event) {
-  const t = (e.target as HTMLInputElement).files?.[0];
-  photoFile.value = t || null;
+async function loadPrintLabel() {
+  return [{ qrUrl: `${qrPngUrl.value}?px=1`, title: item.value?.Name ?? "", subtitle: item.value?.ID ?? "" }];
 }
 
-function clearPhotoEdit() {
-  photoFile.value = null;
-  const inputs = document.querySelectorAll<HTMLInputElement>(".fx-item-photo-file-input");
-  inputs.forEach((el) => {
-    el.value = "";
-  });
+function setPhoto(f: File | null | undefined) {
+  if (!f || !f.type.startsWith("image/")) return;
+  photoFile.value = f;
+  photoRemove.value = false;
+}
+function onPhotoPick(e: Event) {
+  const input = e.target as HTMLInputElement;
+  setPhoto(input.files?.[0]);
+  input.value = "";
+}
+function onPhotoDrop(e: DragEvent) {
+  photoDrag.value = false;
+  setPhoto(e.dataTransfer?.files?.[0]);
+}
+function removePhoto() {
+  if (photoFile.value) photoFile.value = null;
+  else photoRemove.value = true;
+}
+async function replaceFromViewer() {
+  viewerOpen.value = false;
+  await enterEditMode();
+  await nextTick();
+  photoInput.value?.click();
 }
 
-const selectedLabelsOrdered = computed(() => allLabelsEdit.value.filter((lb) => selectedLabelsEdit.value[lb.ID]));
-
-const labelsAvailableToAdd = computed(() => allLabelsEdit.value.filter((lb) => !selectedLabelsEdit.value[lb.ID]));
-
-function toggleLabelAddMenu() {
-  qrMenuBtn.value?.close();
-  labelAddMenuOpen.value = !labelAddMenuOpen.value;
+function onMoved(p: { locationName: string }) {
+  moveOpen.value = false;
+  toast.success(t("itemDetail.movedTo", { name: p.locationName }));
+  void reload();
 }
 
-function pickLabel(id: string) {
-  selectedLabelsEdit.value = { ...selectedLabelsEdit.value, [id]: true };
-  labelAddMenuOpen.value = false;
-}
-
-function removeLabel(id: string) {
-  const next = { ...selectedLabelsEdit.value, [id]: false };
-  selectedLabelsEdit.value = next;
-}
-
-function addCustomAttributeRow() {
+function addPair() {
   addPairsEdit.value = [...addPairsEdit.value, { k: "", v: "" }];
 }
-
-function removeCustomAttributeRow(i: number) {
+function removePair(i: number) {
   addPairsEdit.value = addPairsEdit.value.filter((_, j) => j !== i);
 }
+// View-mode label picker: every change is saved right away (optimistic, rolled back on error).
+const pickerLabels = ref<Label[]>([]);
+const pickerBusy = ref(false);
+let labelChain: Promise<void> = Promise.resolve();
 
-function attachmentMimeIcon(mime: string): FxIconName {
-  if (mime.startsWith("image/")) return "photo";
-  if (mime === "application/pdf") return "documentText";
-  return "cube";
-}
-
-function formatAttachmentBytes(n: number): string {
-  if (!Number.isFinite(n) || n < 0) return t("common.emDash");
-  if (n < 1024) return `${Math.round(n)} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(n < 10 * 1024 ? 1 : 0)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function attachmentDisplayName(a: ItemAttachment): string {
-  const tit = a.Title?.trim();
-  return tit || a.OriginalFilename || t("itemDetail.documentFallback");
-}
-
-/** Default display title from file name (basename, extension stripped for known types). */
-function defaultTitleFromFilename(name: string): string {
-  const base = name.trim().replace(/^.*[/\\]/, "");
-  const noExt = base.replace(/\.(pdf|png|jpe?g|gif|webp)$/i, "").trim();
-  return noExt || base || t("itemDetail.documentFallback");
-}
-
-function attachmentRowTitle(a: ItemAttachment): string {
-  return a.Title?.trim() ? a.Title.trim() : defaultTitleFromFilename(a.OriginalFilename);
-}
-
-function onAttachmentFilePick(e: Event) {
-  const input = e.target as HTMLInputElement;
-  const f = input.files?.[0];
-  input.value = "";
-  if (f) void uploadAttachment(f);
-}
-
-function onAttachmentDrop(e: DragEvent) {
-  attachmentDragOver.value = false;
-  const f = e.dataTransfer?.files?.[0];
-  if (!f) return;
-  void uploadAttachment(f);
-}
-
-function onDropZoneDragLeave(e: DragEvent) {
-  const rel = e.relatedTarget as Node | null;
-  const box = e.currentTarget as HTMLElement;
-  if (rel && box.contains(rel)) return;
-  attachmentDragOver.value = false;
-}
-
-function openAttachmentPicker() {
-  attachmentInputRef.value?.click();
-}
-
-function clearAttachmentPick() {
-  attachmentDragOver.value = false;
-  if (attachmentInputRef.value) attachmentInputRef.value.value = "";
-}
-
-async function uploadAttachment(file: File) {
-  if (!item.value || attachmentBusy.value) return;
-  attachmentBusy.value = true;
+async function loadPicker() {
+  pickerBusy.value = true;
   try {
-    const fd = new FormData();
-    fd.append("file", file);
-    const title = defaultTitleFromFilename(file.name).trim();
-    fd.append("title", title);
-    await api("/api/items/" + id.value + "/attachments", { method: "POST", body: fd });
-    clearAttachmentPick();
-    await load();
-    toast.success(t("toast.documentUploaded"));
+    pickerLabels.value = (await api<{ all_labels: Label[] }>("/api/items/" + id.value + "/edit")).all_labels ?? [];
   } catch (e) {
-    toast.error(e instanceof Error ? e.message : t("toast.documentUploadFailed"));
+    toast.error(e instanceof Error ? e.message : t("common.couldNotLoadEditor"));
   } finally {
-    attachmentBusy.value = false;
+    pickerBusy.value = false;
   }
 }
 
-async function onAttachmentTitleBlur(a: ItemAttachment, ev: Event) {
-  if (!item.value || !canEditItems.value || !editMode.value || attachmentBusy.value) return;
-  const el = ev.target as HTMLInputElement;
-  const next = el.value.trim();
-  const prev = attachmentRowTitle(a);
-  if (next === prev) return;
-  attachmentBusy.value = true;
-  try {
-    await patchJson("/api/items/" + id.value + "/attachments/" + a.ID, { title: next });
-    await load();
-    toast.success(t("toast.documentTitleSaved"));
-  } catch (e) {
-    el.value = prev;
-    toast.error(e instanceof Error ? e.message : t("toast.documentSaveFailed"));
-  } finally {
-    attachmentBusy.value = false;
+/** The item API only takes the whole item, so re-send the current values with the new label set. */
+async function persistLabels(ids: string[]) {
+  const r = await api<{ item: Item; additional_rows: KV[] }>("/api/items/" + id.value + "/edit");
+  const fd = new FormData();
+  fd.append("name", r.item.Name);
+  fd.append("description", r.item.Description);
+  fd.append("location_id", r.item.LocationID);
+  fd.append("template_type", r.item.TemplateType);
+  for (const lid of ids) fd.append("label_id", lid);
+  for (const row of r.additional_rows ?? []) {
+    fd.append("add_k", row.K);
+    fd.append("add_v", row.V);
   }
+  await api("/api/items/" + id.value, { method: "POST", body: fd });
 }
 
-async function deleteAttachment(a: ItemAttachment) {
-  if (!item.value || attachmentBusy.value) return;
-  const ok = await confirmAlert({
-    title: t("itemDetail.documentDeleteTitle"),
-    message: t("itemDetail.documentDeleteMsg", { name: attachmentDisplayName(a) }),
-    confirmLabel: t("itemDetail.documentRemove"),
-    cancelLabel: t("common.cancel"),
-    variant: "danger",
+function applyLabels(next: Label[]) {
+  const prev = labels.value;
+  labels.value = next;
+  labelChain = labelChain.then(async () => {
+    try {
+      await persistLabels(next.map((l) => l.ID));
+    } catch (e) {
+      labels.value = prev;
+      toast.error(e instanceof Error ? e.message : t("common.saveFailed"));
+    }
   });
-  if (!ok) return;
-  attachmentBusy.value = true;
+}
+
+function toggleLabel(lb: Label) {
+  if (!canEditItems.value) return;
+  applyLabels(labels.value.some((l) => l.ID === lb.ID) ? labels.value.filter((l) => l.ID !== lb.ID) : [...labels.value, lb]);
+}
+
+async function createLabel(name: string) {
   try {
-    await api("/api/items/" + id.value + "/attachments/" + a.ID, { method: "DELETE" });
-    await load();
-    toast.success(t("toast.documentRemoved"));
+    await postJson("/api/labels", { name, color: "#6366f1", default_template_type: "" });
+    const r = await api<{ label_rows: { label: Label }[] }>("/api/labels");
+    const lb = r.label_rows.map((x) => x.label).find((l) => l.Name === name);
+    if (!lb) return;
+    pickerLabels.value = [...pickerLabels.value, lb];
+    toggleLabel(lb);
   } catch (e) {
-    toast.error(e instanceof Error ? e.message : t("toast.documentRemoveFailed"));
-  } finally {
-    attachmentBusy.value = false;
+    toast.error(e instanceof Error ? e.message : t("common.saveFailed"));
   }
+}
+
+function onLabelCreated(lb: Label) {
+  allLabelsEdit.value = [...allLabelsEdit.value, lb];
 }
 </script>
 
 <template>
-  <div v-if="!item" class="mx-auto max-w-4xl space-y-5" :aria-label="$t('common.loadingAria')" aria-busy="true">
-    <FxSkeleton width="6rem" height="0.75rem" />
-    <div class="fx-card p-5">
-      <div class="grid gap-4 sm:grid-cols-[minmax(0,11.25rem)_1fr]">
-        <FxSkeleton width="100%" height="11.25rem" />
-        <div class="space-y-2">
-          <FxSkeleton width="16rem" height="1.5rem" />
-          <FxSkeleton width="100%" height="0.75rem" />
-          <FxSkeleton width="80%" height="0.75rem" />
-          <FxSkeleton width="60%" height="0.75rem" />
-        </div>
+  <div v-if="loadErr" class="wrap"><FxAlert>{{ loadErr }}</FxAlert></div>
+  <div v-else-if="!item" class="wrap" :aria-label="$t('common.loadingAria')" aria-busy="true">
+    <FxSkeleton width="8rem" height="0.9rem" />
+    <div class="panel raised" style="padding: 16px; display: flex; gap: 16px; flex-wrap: wrap">
+      <FxSkeleton width="120px" height="120px" />
+      <div style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 12px">
+        <FxSkeleton width="40%" height="0.9rem" />
+        <FxSkeleton width="75%" height="2rem" />
+        <FxSkeleton width="50%" height="1.75rem" />
       </div>
     </div>
   </div>
-  <div v-else class="mx-auto max-w-4xl space-y-6">
-    <RouterLink to="/items" class="inline-flex items-center gap-1 text-sm font-medium text-sky-600 hover:text-sky-700">{{ $t("itemDetail.backItems") }}</RouterLink>
 
-    <nav class="flex flex-wrap items-center gap-x-1 gap-y-1 text-sm text-zinc-500" :aria-label="$t('common.breadcrumb')">
-      <RouterLink to="/items" class="hover:text-sky-600">{{ $t("itemDetail.breadcrumbItems") }}</RouterLink>
-      <span class="text-zinc-300">/</span>
-      <span class="truncate font-medium text-zinc-800">{{ breadcrumbTitle }}</span>
+  <!-- Edit mode (ItemEdit.dc.html) -->
+  <div v-else-if="editMode" class="flex min-h-full flex-col">
+    <form class="wrap w-full flex-1" style="padding-bottom: 40px" @submit.prevent="saveItem">
+      <div style="display: flex; align-items: center; gap: 10px">
+        <span class="id">{{ item.ID }}</span>
+        <span class="mut">{{ $t("itemDetail.editing") }}</span>
+      </div>
+      <FxAlert v-if="saveErr">{{ saveErr }}</FxAlert>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start">
+        <div
+          style="flex: 0 0 200px; max-width: 200px; display: flex; flex-direction: column; gap: 10px"
+          class="max-sm:!max-w-none max-sm:!flex-[1_1_100%]"
+          @dragenter.prevent="photoDrag = true"
+          @dragover.prevent
+          @dragleave.prevent="photoDrag = false"
+          @drop.prevent="onPhotoDrop"
+        >
+          <div
+            class="c1"
+            role="img"
+            :aria-label="editPhotoSrc ? $t('itemDetail.photoAlt', { name: item.Name }) : $t('itemDetail.noPhoto')"
+            style="aspect-ratio: 1 / 1; border-radius: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden"
+            :style="photoDrag ? { outline: '2px dashed var(--accent)', outlineOffset: '2px' } : undefined"
+          >
+            <img v-if="editPhotoSrc" :src="editPhotoSrc" alt="" style="width: 100%; height: 100%; object-fit: cover" />
+            <FxIcon v-else name="item" :size="64" :stroke-width="1.1" />
+          </div>
+          <div style="display: flex; gap: 8px">
+            <input ref="photoInput" type="file" accept="image/*" class="sr-only" tabindex="-1" @change="onPhotoPick" />
+            <button type="button" class="btn" style="flex: 1" @click="photoInput?.click()">
+              {{ editPhotoSrc ? $t("itemDetail.replacePhoto") : $t("itemDetail.addPhoto") }}
+            </button>
+            <button v-if="editPhotoSrc" type="button" class="btn ghost" style="color: var(--danger-text)" @click="removePhoto">{{ $t("common.remove") }}</button>
+            <button v-else-if="photoRemove" type="button" class="btn ghost" @click="photoRemove = false">{{ $t("itemDetail.keepPhoto") }}</button>
+          </div>
+          <p class="help">{{ $t("itemDetail.photoHelp") }}</p>
+        </div>
+
+        <div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 22px">
+          <div class="field">
+            <label for="item-name">{{ $t("itemDetail.name") }}</label>
+            <input id="item-name" v-model="draftName" class="inp" required :placeholder="$t('itemDetail.itemNamePh')" style="height: 38px; font-weight: 600" />
+          </div>
+
+          <div class="field">
+            <span class="flabel">{{ $t("itemDetail.labels") }}</span>
+            <LabelTokenInput v-model="selectedIds" :labels="allLabelsEdit" :can-create="canCreateLabels" @created="onLabelCreated" />
+          </div>
+
+          <div class="field">
+            <label for="item-desc">{{ $t("itemDetail.description") }}</label>
+            <textarea id="item-desc" v-model="draftDesc" class="inp" :placeholder="$t('itemDetail.descPlaceholder')" />
+          </div>
+
+          <section v-if="fieldsEdit.length" aria-labelledby="item-props-h" style="display: flex; flex-direction: column; gap: 14px; padding-top: 18px; border-top: 1px solid var(--line)">
+            <div style="display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap">
+              <h2 id="item-props-h" class="h2" style="flex: 1">{{ $t("itemDetail.properties") }}</h2>
+              <p class="mut" style="margin: 0">{{ $t("itemDetail.template") }}: {{ templateName }}</p>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px 18px">
+              <TemplateFieldInput
+                v-for="f in fieldsEdit"
+                :key="f.key"
+                v-model="fieldValsEdit[f.key]"
+                :field="f"
+                :error="fieldErrors[f.key]"
+              />
+            </div>
+          </section>
+
+          <section aria-labelledby="item-extra-h" style="display: flex; flex-direction: column; gap: 10px">
+            <h2 id="item-extra-h" class="h2">{{ $t("itemDetail.customAttrs") }}</h2>
+            <p class="help" style="margin-top: -4px">{{ $t("itemDetail.customAttrsHelp") }}</p>
+            <div v-for="(row, i) in addPairsEdit" :key="i" style="display: flex; gap: 8px; align-items: center">
+              <input v-model="row.k" class="inp" style="flex: 1" :aria-label="$t('itemDetail.keyPh')" :placeholder="$t('itemDetail.keyPh')" />
+              <input v-model="row.v" class="inp" style="flex: 2" :aria-label="$t('itemDetail.valuePh')" :placeholder="$t('itemDetail.valuePh')" />
+              <button type="button" class="btn ghost icon" :aria-label="$t('itemDetail.removeField', { name: row.k || String(i + 1) })" @click="removePair(i)">
+                <FxIcon name="close" :stroke-width="2" />
+              </button>
+            </div>
+            <button type="button" class="btn ghost sm" style="align-self: flex-start" @click="addPair">+ {{ $t("itemDetail.addField") }}</button>
+          </section>
+
+          <ItemDocuments :item-id="item.ID" :attachments="attachments" :can-edit="canEditItems" editing @changed="reload" />
+        </div>
+      </div>
+    </form>
+
+    <div
+      class="sticky bottom-0 z-30 flex flex-wrap items-center gap-2.5 max-sm:bottom-[calc(56px+env(safe-area-inset-bottom,0px))] max-sm:!mx-[-16px] max-sm:!px-4"
+      style="margin: 0 calc(-1 * clamp(20px, 4vw, 56px)); padding: 14px clamp(20px, 4vw, 56px); background: var(--surface); border-top: 1px solid var(--line)"
+    >
+      <span class="mut" style="flex: 1" role="status">{{ statusText }}</span>
+      <button type="button" class="btn ghost" @click="exitEditMode">{{ $t("common.discard") }}</button>
+      <button type="button" class="btn pri" :disabled="saveDisabled" @click="saveItem">{{ $t("common.save") }}</button>
+    </div>
+  </div>
+
+  <!-- View mode (Item.dc.html, MobileItem.dc.html) -->
+  <div v-else class="wrap" style="gap: 20px">
+    <nav :aria-label="$t('common.breadcrumb')" class="crumb" style="flex-wrap: nowrap; min-width: 0">
+      <RouterLink to="/locations" style="flex: none">{{ $t("locations.title") }}</RouterLink>
+      <span v-if="locationPath.length > 2" class="sm:hidden" aria-hidden="true">/ …</span>
+      <template v-for="(p, i) in locationPath" :key="p.ID">
+        <span :class="i < locationPath.length - 2 ? 'contents max-sm:hidden' : 'contents'"><span aria-hidden="true">/</span><RouterLink :to="'/locations/' + p.ID" class="crumb-t">{{ p.Name }}</RouterLink></span>
+      </template>
+      <span aria-hidden="true">/</span><span aria-current="page" class="crumb-t" style="color: var(--ink)">{{ item.ID }}</span>
     </nav>
 
-    <FxAlert v-if="saveErr">{{ saveErr }}</FxAlert>
-
-    <div class="fx-card overflow-visible">
-      <div class="grid gap-6 p-5 sm:grid-cols-[minmax(0,11.25rem)_1fr] sm:items-start sm:gap-8 sm:p-7 lg:p-8">
-        <div class="mx-auto w-full max-w-[11.25rem] shrink-0 justify-self-center sm:mx-0 sm:justify-self-start">
-          <template v-if="heroImageSrc">
-            <div
-              class="overflow-hidden rounded-2xl border border-zinc-200/90 bg-zinc-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.6)] ring-1 ring-zinc-950/[0.04]"
-            >
-              <button
-                type="button"
-                class="block w-full cursor-zoom-in"
-                :aria-label="$t('itemDetail.viewPhoto')"
-                :title="$t('itemDetail.viewPhoto')"
-                @click="photoViewerOpen = true"
-              >
-                <img :src="heroThumbSrc" alt="" class="aspect-square w-full object-cover" />
-              </button>
-            </div>
-            <div v-if="editMode" class="mt-3 space-y-2">
-              <label
-                class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-zinc-200/90 bg-white px-3 py-2.5 text-xs font-semibold text-zinc-800 shadow-sm transition hover:border-sky-200 hover:bg-sky-50/70 hover:text-sky-900"
-              >
-                <FxSvg name="photo" class="h-4 w-4 shrink-0 text-zinc-500" />
-                {{ photoUrl ? $t("itemDetail.replacePhoto") : $t("itemDetail.setPhoto") }}
-                <input type="file" accept="image/*" class="fx-item-photo-file-input sr-only" @change="onPhotoEdit" />
-              </label>
-              <p v-if="photoFile" class="truncate text-center text-[11px] leading-tight text-zinc-500" :title="photoFile.name">{{ photoFile.name }}</p>
-              <button
-                v-if="photoFile"
-                type="button"
-                class="w-full text-center text-[11px] font-medium text-zinc-500 underline-offset-2 hover:text-red-600 hover:underline"
-                @click="clearPhotoEdit"
-              >
-                {{ $t("itemDetail.discardNewImage") }}
-              </button>
-            </div>
+    <section class="panel raised" aria-labelledby="item-title">
+      <!-- phone hero -->
+      <div class="c1 flex items-center justify-center sm:hidden" style="position: relative; height: 220px; border-radius: 11px 11px 0 0; overflow: hidden">
+        <button v-if="viewPhotoSrc" type="button" style="position: absolute; inset: 0; border: 0; padding: 0; background: none; cursor: zoom-in" :aria-label="$t('itemDetail.viewPhoto')" @click="viewerOpen = true">
+          <img :src="viewPhotoSrc" alt="" style="width: 100%; height: 100%; object-fit: cover" />
+        </button>
+        <FxIcon v-else name="item" :size="64" :stroke-width="1.1" />
+        <RouterLink to="/items" class="btn icon" :aria-label="$t('common.back')" style="position: absolute; top: 12px; left: 12px; width: 40px; height: 40px; border-radius: 50%"><FxIcon name="chevronLeft" :stroke-width="2" /></RouterLink>
+        <FxDropdownMenu>
+          <template #trigger>
+            <button type="button" class="btn icon" :aria-label="$t('itemDetail.moreActions')" style="position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; border-radius: 50%"><FxIcon name="more" /></button>
           </template>
-          <template v-else>
-            <div
-              class="fx-item-detail-photo-slot flex aspect-square items-center justify-center rounded-2xl bg-gradient-to-br from-zinc-50 to-zinc-100 text-zinc-400 ring-1 ring-zinc-950/[0.05]"
-            >
-              <FxSvg name="cube" class="h-14 w-14 opacity-40 sm:h-16 sm:w-16" />
-            </div>
-            <div v-if="editMode" class="mt-3 space-y-2">
-              <label
-                class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-zinc-200/90 bg-white px-3 py-2.5 text-xs font-semibold text-zinc-800 shadow-sm transition hover:border-sky-200 hover:bg-sky-50/70 hover:text-sky-900"
-              >
-                <FxSvg name="photo" class="h-4 w-4 shrink-0 text-zinc-500" />
-                {{ $t("itemDetail.addPhoto") }}
-                <input type="file" accept="image/*" class="fx-item-photo-file-input sr-only" @change="onPhotoEdit" />
-              </label>
-              <p v-if="photoFile" class="truncate text-center text-[11px] leading-tight text-zinc-500" :title="photoFile.name">{{ photoFile.name }}</p>
-              <button
-                v-if="photoFile"
-                type="button"
-                class="w-full text-center text-[11px] font-medium text-zinc-500 underline-offset-2 hover:text-red-600 hover:underline"
-                @click="clearPhotoEdit"
-              >
-                {{ $t("itemDetail.discardNewImage") }}
-              </button>
-            </div>
+          <FxDropdownItem @select="downloadQrPng">{{ $t("itemDetail.qrDownload") }}</FxDropdownItem>
+          <FxDropdownItem @select="copyItemPageLink">{{ $t("itemDetail.copyLink") }}</FxDropdownItem>
+          <template v-if="canEditItems">
+            <FxDropdownSeparator />
+            <FxDropdownItem tone="danger" @select="del">{{ $t("common.delete") }}</FxDropdownItem>
           </template>
-        </div>
+        </FxDropdownMenu>
+      </div>
 
-        <div class="min-w-0">
-          <div class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between lg:gap-8">
-            <div class="min-w-0 flex-1 space-y-4">
-              <div class="flex flex-wrap items-end gap-2.5 gap-y-2">
-                <template v-if="!editMode">
-                  <h1 class="min-w-0 max-w-full text-2xl font-semibold tracking-tight text-zinc-900 sm:text-3xl">{{ item.Name }}</h1>
-                </template>
-                <template v-else>
-                  <label class="sr-only" for="item-inline-name">{{ $t("itemDetail.name") }}</label>
-                  <input
-                    id="item-inline-name"
-                    v-model="draftName"
-                    type="text"
-                    required
-                    :placeholder="$t('itemDetail.itemNamePh')"
-                    class="min-w-0 flex-1 basis-[min(100%,16rem)] rounded-xl border border-zinc-200 bg-white px-3 py-2 text-2xl font-semibold tracking-tight text-zinc-900 shadow-inner shadow-zinc-950/5 outline-none transition placeholder:text-zinc-400 focus:border-sky-400 focus:ring-2 focus:ring-sky-100 sm:text-3xl"
-                  />
-                </template>
-              </div>
-              <template v-if="!editMode">
-                <p v-if="item.Description" class="whitespace-pre-wrap text-[15px] leading-relaxed text-zinc-600">
-                  {{ item.Description }}
-                </p>
-                <p v-else class="text-sm italic text-zinc-400">{{ $t("common.noDescription") }}</p>
-                <div v-if="locationPath.length" class="flex flex-wrap items-center gap-x-1 gap-y-1 text-sm text-zinc-500">
-                  <FxSvg name="mapPin" class="mr-0.5 h-4 w-4 shrink-0 text-zinc-400" />
-                  <span class="font-medium text-zinc-400">{{ $t("itemDetail.storedIn") }}</span>
-                  <template v-for="(p, i) in locationPath" :key="p.ID">
-                    <span v-if="i > 0" class="text-zinc-300">/</span>
-                    <RouterLink :to="'/locations/' + p.ID" class="font-medium text-sky-700 hover:text-sky-800 hover:underline">{{ p.Name }}</RouterLink>
-                  </template>
-                </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 16px; padding: 16px">
+        <button
+          type="button"
+          class="c1 max-sm:!hidden"
+          :aria-label="viewPhotoSrc ? $t('itemDetail.viewPhoto') : $t('itemDetail.noPhoto')"
+          :disabled="!viewPhotoSrc"
+          style="position: relative; width: 120px; height: 120px; flex: none; border: 0; padding: 0; border-radius: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden"
+          :style="{ cursor: viewPhotoSrc ? 'zoom-in' : 'default' }"
+          @click="viewerOpen = true"
+        >
+          <img v-if="thumbSrc" :src="thumbSrc" alt="" style="width: 100%; height: 100%; object-fit: cover" />
+          <FxIcon v-else name="item" :size="44" :stroke-width="1.2" />
+          <span v-if="viewPhotoSrc" style="position: absolute; right: 8px; bottom: 8px; width: 28px; height: 28px; border-radius: 8px; background: var(--surface); color: var(--ink); display: flex; align-items: center; justify-content: center; box-shadow: var(--sh-1)" aria-hidden="true">
+            <FxIcon name="camera" :size="16" :stroke-width="2" />
+          </span>
+        </button>
+        <div style="flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+            <span class="id">{{ item.ID }}</span>
+            <span v-if="templateName" class="mut">{{ $t("itemDetail.templateName", { name: templateName }) }}</span>
+          </div>
+          <h1 id="item-title" class="h1">{{ item.Name }}</h1>
+          <div v-if="labels.length || canEditItems" style="display: flex; flex-wrap: wrap; gap: 6px">
+            <span v-for="lb in labels" :key="lb.ID" class="lbl lbl-x"><span class="dot" :style="{ color: lb.Color }"></span>{{ lb.Name }}<button v-if="canEditItems" type="button" class="lbl-rm" :aria-label="$t('itemDetail.removeLabel', { name: lb.Name })" @click="toggleLabel(lb)"><FxIcon name="close" :size="12" :stroke-width="2.4" /></button></span>
+            <LabelPicker v-if="canEditItems" :labels="pickerLabels" :model-value="labels.map((l) => l.ID)" :can-create="canCreateLabels" :busy="pickerBusy" @open="loadPicker" @toggle="toggleLabel" @create="createLabel" />
+          </div>
+          <div class="flex max-sm:hidden" style="flex-wrap: wrap; gap: 8px; margin-top: auto">
+            <button v-if="canEditItems" type="button" class="btn" :disabled="editLoading" @click="enterEditMode"><FxIcon name="edit" :stroke-width="1.9" />{{ $t("common.edit") }}</button>
+            <button type="button" class="btn" @click="printOpen = true"><FxIcon name="print" :stroke-width="1.9" />{{ $t("itemDetail.printLabel") }}</button>
+            <FxQrMenuButton :png-url="qrPngUrl" :download-name="item.Name" :label-title="item.Name" :label-subtitle="item.ID" :hint="$t('itemDetail.qrHint')" />
+            <FxDropdownMenu>
+              <template #trigger>
+                <button type="button" class="btn icon" :aria-label="$t('itemDetail.moreActions')"><FxIcon name="more" /></button>
               </template>
-              <template v-else>
-                <div>
-                  <label class="fx-label" for="item-inline-desc">{{ $t("itemDetail.description") }}</label>
-                  <textarea
-                    id="item-inline-desc"
-                    v-model="draftDesc"
-                    rows="4"
-                    class="fx-input mt-1.5 min-h-[6.5rem] resize-y text-sm leading-relaxed text-zinc-800"
-                    :placeholder="$t('itemDetail.descPlaceholder')"
-                  />
-                </div>
-                <div>
-                  <label class="fx-label" for="item-inline-loc">{{ $t("itemDetail.storedIn") }}</label>
-                  <div class="mt-1.5 flex items-start gap-2">
-                    <FxSvg name="mapPin" class="mt-3 h-4 w-4 shrink-0 text-zinc-400" aria-hidden="true" />
-                    <LocationPicker id="item-inline-loc" v-model="draftLocationId" class="flex-1" />
-                  </div>
-                </div>
-              </template>
-            </div>
-
-            <div class="flex shrink-0 flex-row items-center gap-2 self-start lg:pt-0.5">
-              <FxQrMenuButton
-                ref="qrMenuBtn"
-                :png-url="qrPngUrl"
-                :download-name="item?.Name"
-                :label-title="item.Name"
-                :label-subtitle="item.ID"
-                :hint="$t('itemDetail.qrHint')"
-                @open="labelAddMenuOpen = false"
-              />
+              <FxDropdownItem @select="downloadQrPng">{{ $t("itemDetail.qrDownload") }}</FxDropdownItem>
+              <FxDropdownItem @select="copyItemPageLink">{{ $t("itemDetail.copyLink") }}</FxDropdownItem>
               <template v-if="canEditItems">
-                <template v-if="!editMode">
-                  <button
-                    type="button"
-                    class="fx-icon-btn"
-                    :aria-label="$t('itemDetail.editItem')"
-                    :title="$t('common.edit')"
-                    :disabled="editLoading"
-                    @click="enterEditMode"
-                  >
-                    <FxSvg name="pencilSquare" />
-                  </button>
-                  <button
-                    type="button"
-                    class="fx-icon-btn-danger"
-                    :aria-label="$t('itemDetail.deleteItem')"
-                    :title="$t('common.delete')"
-                    @click="del"
-                  >
-                    <FxSvg name="trash" />
-                  </button>
-                </template>
-                <template v-else>
-                  <button type="button" class="fx-icon-btn" :aria-label="$t('itemDetail.viewMode')" :title="$t('common.view')" @click="exitEditMode">
-                    <FxSvg name="eye" />
-                  </button>
-                  <button
-                    type="button"
-                    class="fx-icon-btn border-emerald-200/90 bg-emerald-50/80 text-emerald-800 hover:border-emerald-300 hover:bg-emerald-100"
-                    :aria-label="$t('itemDetail.saveChanges')"
-                    :title="$t('itemDetail.save')"
-                    :disabled="saveBusy"
-                    @click="saveItem"
-                  >
-                    <FxSvg name="check" />
-                  </button>
-                </template>
+                <FxDropdownSeparator />
+                <FxDropdownItem tone="danger" @select="del">{{ $t("common.delete") }}</FxDropdownItem>
               </template>
-            </div>
+            </FxDropdownMenu>
           </div>
         </div>
       </div>
-    </div>
 
-    <div v-if="labels.length && !editMode" class="fx-card px-5 py-4 sm:px-6">
-      <h2 class="text-xs font-semibold uppercase tracking-wide text-zinc-400">{{ $t("itemDetail.labels") }}</h2>
-      <div class="mt-3 flex flex-wrap gap-2">
-        <span
-          v-for="lb in labels"
-          :key="lb.ID"
-          class="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/90 bg-zinc-100/80 px-2.5 py-1 text-xs font-medium text-zinc-800"
-        >
-          <span class="h-2 w-2 shrink-0 rounded-full ring-1 ring-zinc-300/80" :style="{ backgroundColor: lb.Color }"></span>
-          {{ lb.Name }}
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; background: var(--accent-soft); border-radius: 0 0 11px 11px">
+        <span class="ic" style="width: 32px; height: 32px; background: var(--accent); color: var(--accent-ink)"><FxIcon name="place" :stroke-width="1.9" /></span>
+        <span style="flex: 1; min-width: 0">
+          <span style="display: block; font-size: 12px; color: var(--accent-text)">{{ $t("itemDetail.storedIn") }}</span>
+          <span style="font-weight: 650">
+            <template v-for="(p, i) in locationPath" :key="p.ID">
+              <span v-if="i > 0" aria-hidden="true"> › </span>
+              <RouterLink :to="'/locations/' + p.ID">{{ p.Name }}</RouterLink>
+            </template>
+            <span v-if="!locationPath.length" class="mut">{{ $t("common.emDash") }}</span>
+          </span>
         </span>
+        <button v-if="canEditItems" type="button" class="btn pri" @click="moveOpen = true"><FxIcon name="arrowRight" :stroke-width="2" />{{ $t("itemDetail.move") }}</button>
+      </div>
+    </section>
+
+    <!-- phone: short property preview -->
+    <div class="flex flex-col gap-3.5 sm:hidden">
+      <dl v-if="attrPreview.length" style="margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px">
+        <div v-for="(row, i) in attrPreview" :key="i" style="min-width: 0">
+          <dt style="font-size: 12px; color: var(--muted)">{{ row.Label }}</dt>
+          <dd style="margin: 2px 0 0; font-weight: 500" class="break-words">{{ row.DisplayValue }}</dd>
+        </div>
+      </dl>
+      <button type="button" class="btn ghost sm" style="align-self: flex-start; margin-left: -12px" :aria-expanded="showAllMobile ? 'true' : 'false'" @click="showAllMobile = !showAllMobile">
+        {{ showAllMobile ? $t("itemDetail.showLess") : $t("itemDetail.showAll", { n: attachments.length }, attachments.length) }}
+      </button>
+    </div>
+
+    <div :class="showAllMobile ? 'flex' : 'flex max-sm:hidden'" style="flex-wrap: wrap; gap: 20px; align-items: flex-start">
+      <div style="flex: 2 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+        <section v-if="attrRows.length" class="panel" aria-labelledby="item-props-h" style="padding: 16px; display: flex; flex-direction: column; gap: 16px">
+          <h2 id="item-props-h" class="h2">{{ $t("itemDetail.properties") }}</h2>
+          <dl style="margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 18px 24px">
+            <div v-for="(row, i) in attrRows" :key="i" style="min-width: 0">
+              <dt style="font-size: 12px; color: var(--muted); margin: 0">{{ row.Label }}</dt>
+              <dd style="margin: 3px 0 0; font-weight: 600" class="break-words">{{ row.DisplayValue }}</dd>
+            </div>
+          </dl>
+        </section>
+        <section v-if="item.Description" class="panel" aria-labelledby="item-desc-h" style="padding: 16px; display: flex; flex-direction: column; gap: 10px">
+          <h2 id="item-desc-h" class="h2">{{ $t("itemDetail.description") }}</h2>
+          <p style="margin: 0; line-height: 1.55; color: var(--ink-2); max-width: 64ch; white-space: pre-wrap">{{ item.Description }}</p>
+        </section>
+        <p v-if="!attrRows.length && !item.Description" class="help">{{ $t("itemDetail.nothingElse") }}</p>
+      </div>
+      <div style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+        <ItemDocuments :item-id="item.ID" :attachments="attachments" :can-edit="canEditItems" :editing="false" @changed="reload" />
+        <p v-if="metaLine" class="help" style="padding: 0 4px">{{ metaLine }}</p>
       </div>
     </div>
 
-    <div v-if="editMode" class="fx-card px-5 py-4 sm:px-6">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <h2 class="text-xs font-semibold uppercase tracking-wide text-zinc-400">{{ $t("itemDetail.labels") }}</h2>
-        <div ref="labelPickerRoot" class="relative shrink-0">
-          <button
-            type="button"
-            class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200/90 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-700 shadow-sm transition hover:border-sky-200 hover:bg-sky-50/70 hover:text-sky-900 disabled:cursor-not-allowed disabled:opacity-40"
-            :disabled="!labelsAvailableToAdd.length"
-            aria-haspopup="listbox"
-            :aria-expanded="labelAddMenuOpen ? 'true' : 'false'"
-            aria-controls="item-label-add-dropdown"
-            @click="toggleLabelAddMenu"
-          >
-            <FxSvg name="plus" />
-            {{ $t("itemDetail.addLabel") }}
-          </button>
-          <div
-            v-show="labelAddMenuOpen"
-            id="item-label-add-dropdown"
-            class="absolute right-0 top-full z-50 mt-2 max-h-56 w-[min(16rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-zinc-200/90 bg-white py-1 shadow-lg shadow-zinc-900/10 ring-1 ring-zinc-950/[0.04]"
-            role="listbox"
-            :aria-label="$t('itemDetail.labelsToAdd')"
-            @click.stop
-          >
-            <button
-              v-for="lb in labelsAvailableToAdd"
-              :key="lb.ID"
-              type="button"
-              role="option"
-              class="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-zinc-800 hover:bg-zinc-50"
-              @click="pickLabel(lb.ID)"
-            >
-              <span class="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-zinc-200/80" :style="{ backgroundColor: lb.Color }" />
-              {{ lb.Name }}
-            </button>
-          </div>
-        </div>
-      </div>
-      <p v-if="!allLabelsEdit.length" class="mt-2 text-sm text-zinc-500">{{ $t("itemDetail.createLabelsFirst") }}</p>
-      <div v-else class="mt-3 flex min-h-[2.25rem] flex-wrap items-center gap-2">
-        <template v-if="selectedLabelsOrdered.length">
-          <span
-            v-for="lb in selectedLabelsOrdered"
-            :key="lb.ID"
-            class="inline-flex max-w-full items-center gap-1 rounded-full border border-zinc-200/90 bg-zinc-100/80 py-1 pl-2.5 pr-0.5 text-xs font-medium text-zinc-800"
-          >
-            <span class="h-2 w-2 shrink-0 rounded-full ring-1 ring-zinc-300/80" :style="{ backgroundColor: lb.Color }" />
-            <span class="min-w-0 truncate">{{ lb.Name }}</span>
-            <button
-              type="button"
-              class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-zinc-500 transition hover:bg-zinc-200/90 hover:text-zinc-800"
-              :aria-label="$t('itemDetail.removeLabel', { name: lb.Name })"
-              @click="removeLabel(lb.ID)"
-            >
-              <span class="text-base leading-none" aria-hidden="true">×</span>
-            </button>
-          </span>
-        </template>
-        <p v-else class="text-sm text-zinc-400">{{ $t("itemDetail.noLabels") }}</p>
-      </div>
+    <!-- phone action bar -->
+    <div
+      class="sticky bottom-[calc(56px+env(safe-area-inset-bottom,0px))] z-30 flex gap-2 sm:hidden"
+      style="margin: 0 -16px; padding: 10px 16px; background: var(--surface); border-top: 1px solid var(--line)"
+    >
+      <button v-if="canEditItems" type="button" class="btn" style="flex: 1" :disabled="editLoading" @click="enterEditMode">{{ $t("common.edit") }}</button>
+      <button type="button" class="btn" style="flex: 1" @click="printOpen = true">{{ $t("itemDetail.printLabel") }}</button>
     </div>
-
-    <section class="fx-card overflow-hidden p-0">
-      <div class="border-b border-zinc-100 bg-zinc-50/80 px-5 py-3.5">
-        <h2 class="text-sm font-semibold text-zinc-800">{{ $t("itemDetail.documentsTitle") }}</h2>
-        <p class="mt-1 text-xs text-zinc-500">{{ $t("itemDetail.documentsHint") }}</p>
-      </div>
-      <div
-        v-if="canEditItems && editMode"
-        class="border-b border-zinc-100 px-5 py-4 sm:px-6"
-        @dragover.prevent
-        @drop.prevent="onAttachmentDrop"
-      >
-        <div
-          class="rounded-xl border-2 border-dashed px-4 py-8 text-center transition-colors"
-          :class="
-            attachmentDragOver
-              ? 'border-sky-400 bg-sky-50/90 ring-2 ring-sky-200/60'
-              : 'border-zinc-200 bg-zinc-50/50 hover:border-zinc-300'
-          "
-          :aria-busy="attachmentBusy ? 'true' : 'false'"
-          @dragenter.prevent="attachmentDragOver = true"
-          @dragleave="onDropZoneDragLeave"
-          @click.self="!attachmentBusy && openAttachmentPicker()"
-        >
-          <input
-            ref="attachmentInputRef"
-            type="file"
-            class="sr-only"
-            accept="application/pdf,image/*"
-            :disabled="attachmentBusy"
-            @change="onAttachmentFilePick"
-          />
-          <FxSvg name="plus" class="mx-auto h-8 w-8 text-zinc-400" :class="attachmentBusy && 'animate-pulse text-sky-500'" aria-hidden="true" />
-          <p class="mt-2 text-sm text-zinc-600">{{ $t("itemDetail.documentDropHint") }}</p>
-          <p v-if="attachmentBusy" class="mt-1 text-xs font-medium text-sky-700">{{ $t("common.loading") }}</p>
-          <button
-            type="button"
-            class="mt-3 inline-flex items-center justify-center rounded-lg border border-zinc-200/90 bg-white px-3 py-2 text-xs font-semibold text-zinc-800 shadow-sm transition hover:border-sky-200 hover:bg-sky-50/70 disabled:cursor-not-allowed disabled:opacity-40"
-            :disabled="attachmentBusy"
-            @click.stop="openAttachmentPicker"
-          >
-            {{ $t("itemDetail.documentPickFile") }}
-          </button>
-        </div>
-      </div>
-      <div v-if="attachments.length" class="divide-y divide-zinc-100 border-t border-zinc-100">
-        <div
-          v-for="a in attachments"
-          :key="a.ID"
-          class="flex min-w-0 items-center gap-2 px-4 py-3 sm:gap-3 sm:px-5 sm:py-3"
-        >
-          <span class="shrink-0 text-zinc-500" :title="a.MimeType">
-            <FxSvg :name="attachmentMimeIcon(a.MimeType)" class="h-5 w-5" aria-hidden="true" />
-          </span>
-          <div class="min-w-0 flex-1">
-            <template v-if="canEditItems && editMode">
-              <label class="sr-only" :for="'att-title-' + a.ID">{{ $t("itemDetail.documentTitlePh") }}</label>
-              <input
-                :id="'att-title-' + a.ID"
-                :key="a.ID + '-' + (a.Title || '') + '-' + a.OriginalFilename"
-                type="text"
-                maxlength="120"
-                class="fx-input mt-0 w-full min-w-0 text-sm font-medium leading-snug"
-                :defaultValue="attachmentRowTitle(a)"
-                :aria-label="$t('itemDetail.documentTitlePh')"
-                @blur="onAttachmentTitleBlur(a, $event)"
-              />
-            </template>
-            <template v-else>
-              <div class="break-words text-sm font-medium leading-snug text-zinc-800">{{ attachmentDisplayName(a) }}</div>
-            </template>
-          </div>
-          <span
-            class="shrink-0 whitespace-nowrap tabular-nums text-xs text-zinc-500 sm:text-sm"
-            :title="formatAttachmentBytes(a.SizeBytes)"
-          >{{ formatAttachmentBytes(a.SizeBytes) }}</span>
-          <div class="flex shrink-0 items-center gap-0.5 sm:gap-1">
-            <a
-              :href="a.DownloadURL"
-              class="fx-icon-btn"
-              download
-              target="_blank"
-              rel="noopener"
-              :title="$t('itemDetail.documentDownload')"
-              :aria-label="$t('itemDetail.documentDownload')"
-            >
-              <FxSvg name="arrowDownTray" />
-            </a>
-            <button
-              v-if="canEditItems && editMode"
-              type="button"
-              class="fx-icon-btn-danger"
-              :disabled="attachmentBusy"
-              :title="$t('itemDetail.documentRemove')"
-              :aria-label="$t('itemDetail.documentRemove')"
-              @click="deleteAttachment(a)"
-            >
-              <FxSvg name="trash" />
-            </button>
-          </div>
-        </div>
-      </div>
-      <p v-else class="px-5 py-6 text-sm text-zinc-500 sm:px-6">{{ $t("itemDetail.documentsEmpty") }}</p>
-    </section>
-
-    <section v-if="attrRows.length && !editMode" class="fx-card overflow-hidden p-0">
-      <h2 class="border-b border-zinc-100 bg-zinc-50/80 px-5 py-3.5 text-sm font-semibold text-zinc-800">{{ $t("itemDetail.details") }}</h2>
-      <div class="overflow-x-auto">
-        <table class="w-full min-w-[20rem] text-left text-sm">
-          <thead>
-            <tr class="border-b border-zinc-200 bg-zinc-50/90">
-              <th scope="col" class="px-5 py-3 font-medium text-zinc-500">{{ $t("common.field") }}</th>
-              <th scope="col" class="px-5 py-3 font-medium text-zinc-500">{{ $t("common.value") }}</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-zinc-100">
-            <tr v-for="(row, i) in attrRows" :key="i" class="align-top">
-              <td class="whitespace-nowrap px-5 py-3.5 font-medium text-zinc-800">{{ row.Label }}</td>
-              <td class="px-5 py-3.5 break-words text-zinc-700">{{ row.DisplayValue }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section v-if="editMode" class="fx-card overflow-hidden p-0">
-      <h2 class="border-b border-zinc-100 bg-zinc-50/80 px-5 py-3.5 text-sm font-semibold text-zinc-800">{{ $t("itemDetail.details") }}</h2>
-      <div v-if="fieldsEdit.length" class="overflow-x-auto">
-        <table class="w-full min-w-[20rem] text-left text-sm">
-          <thead>
-            <tr class="border-b border-zinc-200 bg-zinc-50/90">
-              <th scope="col" class="px-5 py-3 font-medium text-zinc-500">{{ $t("common.field") }}</th>
-              <th scope="col" class="px-5 py-3 font-medium text-zinc-500">{{ $t("common.value") }}</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-zinc-100">
-            <tr v-for="f in fieldsEdit" :key="f.key" class="align-top">
-              <td class="whitespace-nowrap px-5 py-3.5 font-medium text-zinc-800">
-                {{ f.label }}<span v-if="f.required" class="text-red-500"> *</span>
-              </td>
-              <td class="px-5 py-3.5">
-                <select
-                  v-if="f.widget === 'select'"
-                  v-model="fieldValsEdit[f.key]"
-                  class="fx-input mt-0 py-2 text-sm"
-                  :required="f.required"
-                >
-                  <option value="">{{ $t("common.optionEmpty") }}</option>
-                  <option v-for="opt in f.options || []" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
-                </select>
-                <input
-                  v-else
-                  v-model="fieldValsEdit[f.key]"
-                  type="text"
-                  class="fx-input mt-0 py-2 text-sm"
-                  :required="f.required"
-                  :placeholder="f.placeholder"
-                />
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="px-5 py-4 sm:px-6" :class="fieldsEdit.length ? 'border-t border-zinc-100' : ''">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <h2 class="text-xs font-semibold uppercase tracking-wide text-zinc-400">{{ $t("itemDetail.customAttrs") }}</h2>
-          <div class="relative shrink-0">
-            <button
-              type="button"
-              class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200/90 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-700 shadow-sm transition hover:border-sky-200 hover:bg-sky-50/70 hover:text-sky-900 disabled:cursor-not-allowed disabled:opacity-40"
-              @click="addCustomAttributeRow"
-            >
-              <FxSvg name="plus" />
-              {{ $t("itemDetail.addField") }}
-            </button>
-          </div>
-        </div>
-        <p class="mt-2 text-xs text-zinc-500">{{ $t("itemDetail.customAttrsHelp") }}</p>
-        <div v-if="addPairsEdit.length" class="mt-3 space-y-2">
-          <div
-            v-for="(row, i) in addPairsEdit"
-            :key="i"
-            class="flex flex-col gap-2 rounded-xl border border-zinc-100 bg-zinc-50/40 p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-2 sm:pr-2"
-          >
-            <input v-model="row.k" class="fx-input mt-0 flex-1 text-sm" :placeholder="$t('itemDetail.keyPh')" />
-            <input v-model="row.v" class="fx-input mt-0 flex-1 text-sm" :placeholder="$t('itemDetail.valuePh')" />
-            <button
-              type="button"
-              class="shrink-0 self-end rounded-lg px-2 py-1.5 text-xs font-semibold text-zinc-500 hover:bg-red-50 hover:text-red-700 sm:self-center"
-              @click="removeCustomAttributeRow(i)"
-            >
-              {{ $t("common.remove") }}
-            </button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section v-if="systemRows.length" class="fx-card overflow-hidden p-0">
-      <h2 class="border-b border-zinc-100 bg-zinc-50/80 px-5 py-3.5 text-sm font-semibold text-zinc-800">{{ $t("itemDetail.system") }}</h2>
-      <div class="overflow-x-auto">
-        <table class="w-full min-w-[20rem] text-left text-sm">
-          <thead>
-            <tr class="border-b border-zinc-200 bg-zinc-50/90">
-              <th scope="col" class="px-5 py-3 font-medium text-zinc-500">{{ $t("common.field") }}</th>
-              <th scope="col" class="px-5 py-3 font-medium text-zinc-500">{{ $t("common.value") }}</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-zinc-100">
-            <tr v-for="(row, i) in systemRows" :key="i" class="align-top bg-zinc-50/50">
-              <td class="whitespace-nowrap px-5 py-3.5 font-medium text-zinc-600">{{ systemRowLabel(row.label) }}</td>
-              <td
-                class="px-5 py-3.5 break-words text-zinc-700"
-                :class="row.label === 'Item ID' ? 'font-mono text-xs break-all' : 'text-sm'"
-              >
-                {{ row.value }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <FxModal v-model="photoViewerOpen" :title="item?.Name ?? ''" max-width-class="max-w-4xl">
-      <img :src="heroImageSrc" :alt="item?.Name ?? ''" class="mx-auto max-h-[60vh] max-w-full object-contain" />
-      <template #footer>
-        <div class="flex justify-end">
-          <button type="button" class="fx-btn-primary text-sm" @click="photoViewerOpen = false">{{ $t("common.dismiss") }}</button>
-        </div>
-      </template>
-    </FxModal>
   </div>
+
+  <PhotoViewer v-if="item" v-model="viewerOpen" :src="viewPhotoSrc" :title="item.Name" :download-name="item.Name" :can-replace="canEditItems" @replace="replaceFromViewer" />
+  <NiimbotPrintModal v-if="printOpen" :load="loadPrintLabel" @close="printOpen = false" />
+  <MoveDialog v-if="moveOpen && item" :item-ids="[item.ID]" :item-names="[item.Name]" :current-location-id="item.LocationID" @close="moveOpen = false" @moved="onMoved" />
 </template>
+
+<style scoped>
+.crumb-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lbl-x { position: relative; }
+.lbl-rm { display: none; width: 16px; height: 16px; margin: 0 -4px 0 -2px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; align-items: center; justify-content: center; }
+.lbl-rm:hover { background: var(--line); color: var(--ink); }
+.lbl-x:hover .lbl-rm, .lbl-x:focus-within .lbl-rm { display: inline-flex; }
+@media (hover: none) { .lbl-rm { display: inline-flex; } }
+</style>

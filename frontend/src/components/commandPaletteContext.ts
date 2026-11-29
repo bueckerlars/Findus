@@ -128,7 +128,7 @@ export function buildContextCommands(
         label: ctxCmd(t, "ctx-item-search", "l"),
         keywords: ctxCmdKeywords(t, "ctx-item-search"),
         icon: "magnifyingGlass",
-        href: "/search",
+        href: "/items?q=",
       },
     );
     return out;
@@ -242,7 +242,7 @@ export function buildContextCommands(
         label: ctxCmd(t, "ctx-loc-list-search", "l"),
         keywords: ctxCmdKeywords(t, "ctx-loc-list-search"),
         icon: "magnifyingGlass",
-        href: "/search",
+        href: "/items?q=",
       },
       {
         id: "ctx-loc-list-items",
@@ -269,7 +269,7 @@ export function buildContextCommands(
         label: ctxCmd(t, "ctx-items-search", "l"),
         keywords: ctxCmdKeywords(t, "ctx-items-search"),
         icon: "magnifyingGlass",
-        href: "/search",
+        href: "/items?q=",
       },
       {
         id: "ctx-items-locations",
@@ -289,7 +289,7 @@ export function buildContextCommands(
         label: ctxCmd(t, "ctx-home-search", "l"),
         keywords: ctxCmdKeywords(t, "ctx-home-search"),
         icon: "magnifyingGlass",
-        href: "/search",
+        href: "/items?q=",
       },
       {
         id: "ctx-home-items",
@@ -310,40 +310,13 @@ export function buildContextCommands(
         label: ctxCmd(t, "ctx-home-labels", "l"),
         keywords: ctxCmdKeywords(t, "ctx-home-labels"),
         icon: "tag",
-        href: "/labels",
+        href: "/settings/labels",
       },
     );
     return out;
   }
 
-  if (path === "/search") {
-    out.push(
-      {
-        id: "ctx-search-focus",
-        label: ctxCmd(t, "ctx-search-focus", "l"),
-        keywords: ctxCmdKeywords(t, "ctx-search-focus"),
-        icon: "magnifyingGlass",
-        action: "focus:#q",
-      },
-      {
-        id: "ctx-search-home",
-        label: ctxCmd(t, "ctx-search-home", "l"),
-        keywords: ctxCmdKeywords(t, "ctx-search-home"),
-        icon: "home",
-        href: "/",
-      },
-      {
-        id: "ctx-search-items",
-        label: ctxCmd(t, "ctx-search-items", "l"),
-        keywords: ctxCmdKeywords(t, "ctx-search-items"),
-        icon: "cube",
-        href: "/items",
-      },
-    );
-    return out;
-  }
-
-  if (path === "/labels") {
+  if (path === "/settings/labels") {
     if (canEditLabels) {
       out.push({
         id: "ctx-labels-new",
@@ -359,7 +332,7 @@ export function buildContextCommands(
         label: ctxCmd(t, "ctx-labels-search", "l"),
         keywords: ctxCmdKeywords(t, "ctx-labels-search"),
         icon: "magnifyingGlass",
-        href: "/search",
+        href: "/items?q=",
       },
       {
         id: "ctx-labels-home",
@@ -372,64 +345,14 @@ export function buildContextCommands(
     return out;
   }
 
-  const labelEdit = /^\/labels\/([^/]+)\/edit$/.exec(path);
-  if (labelEdit?.[1]) {
-    out.push(
-      {
-        id: "ctx-label-all",
-        label: ctxCmd(t, "ctx-label-all", "l"),
-        keywords: ctxCmdKeywords(t, "ctx-label-all"),
-        icon: "tag",
-        href: "/labels",
-      },
-      {
-        id: "ctx-label-search",
-        label: ctxCmd(t, "ctx-label-search", "l"),
-        keywords: ctxCmdKeywords(t, "ctx-label-search"),
-        icon: "magnifyingGlass",
-        href: "/search",
-      },
-    );
-    if (canEditLabels) {
-      out.push({
-        id: "ctx-label-new2",
-        label: ctxCmd(t, "ctx-label-new2", "l"),
-        keywords: ctxCmdKeywords(t, "ctx-label-new2"),
-        icon: "plus",
-        href: "/labels/new",
-      });
-    }
-    return out;
-  }
-
-  if (path === "/labels/new") {
-    out.push(
-      {
-        id: "ctx-label-new-all",
-        label: ctxCmd(t, "ctx-label-new-all", "l"),
-        keywords: ctxCmdKeywords(t, "ctx-label-new-all"),
-        icon: "tag",
-        href: "/labels",
-      },
-      {
-        id: "ctx-label-new-search",
-        label: ctxCmd(t, "ctx-label-new-search", "l"),
-        keywords: ctxCmdKeywords(t, "ctx-label-new-search"),
-        icon: "magnifyingGlass",
-        href: "/search",
-      },
-    );
-    return out;
-  }
-
-  if (path === "/admin/users") {
+  if (path === "/settings/members") {
     out.push(
       {
         id: "ctx-admin-settings",
         label: ctxCmd(t, "ctx-admin-settings", "l"),
         keywords: ctxCmdKeywords(t, "ctx-admin-settings"),
         icon: "gear",
-        href: "/admin/settings",
+        href: "/settings/general",
       },
       {
         id: "ctx-admin-backup",
@@ -443,7 +366,7 @@ export function buildContextCommands(
         label: ctxCmd(t, "ctx-admin-tpl", "l"),
         keywords: ctxCmdKeywords(t, "ctx-admin-tpl"),
         icon: "gear",
-        href: "/admin/templates",
+        href: "/settings/templates",
       },
       {
         id: "ctx-admin-label-gen",
@@ -463,14 +386,14 @@ export function buildContextCommands(
     return out;
   }
 
-  if (path === "/admin/settings") {
+  if (path === "/settings/general") {
     out.push(
       {
         id: "ctx-settings-users",
         label: ctxCmd(t, "ctx-settings-users", "l"),
         keywords: ctxCmdKeywords(t, "ctx-settings-users"),
         icon: "users",
-        href: "/admin/users",
+        href: "/settings/members",
       },
       {
         id: "ctx-settings-backup",
@@ -484,7 +407,7 @@ export function buildContextCommands(
         label: ctxCmd(t, "ctx-settings-tpl", "l"),
         keywords: ctxCmdKeywords(t, "ctx-settings-tpl"),
         icon: "gear",
-        href: "/admin/templates",
+        href: "/settings/templates",
       },
       {
         id: "ctx-settings-label-gen",
@@ -504,28 +427,28 @@ export function buildContextCommands(
     return out;
   }
 
-  if (path === "/admin/templates") {
+  if (path === "/settings/templates") {
     out.push(
       {
         id: "ctx-tpl-settings",
         label: ctxCmd(t, "ctx-tpl-settings", "l"),
         keywords: ctxCmdKeywords(t, "ctx-tpl-settings"),
         icon: "gear",
-        href: "/admin/settings",
+        href: "/settings/general",
       },
       {
         id: "ctx-tpl-users",
         label: ctxCmd(t, "ctx-tpl-users", "l"),
         keywords: ctxCmdKeywords(t, "ctx-tpl-users"),
         icon: "users",
-        href: "/admin/users",
+        href: "/settings/members",
       },
       {
         id: "ctx-tpl-new",
         label: ctxCmd(t, "ctx-tpl-new", "l"),
         keywords: ctxCmdKeywords(t, "ctx-tpl-new"),
         icon: "plus",
-        href: "/admin/templates/new",
+        href: "/settings/templates?edit=new",
       },
       {
         id: "ctx-tpl-label-gen",
@@ -545,17 +468,6 @@ export function buildContextCommands(
     return out;
   }
 
-  if (path === "/admin/templates/new") {
-    out.push({
-      id: "ctx-tpl-new-list",
-      label: ctxCmd(t, "ctx-tpl-new-list", "l"),
-      keywords: ctxCmdKeywords(t, "ctx-tpl-new-list"),
-      icon: "gear",
-      href: "/admin/templates",
-    });
-    return out;
-  }
-
   if (path === "/tools") {
     out.push(
       {
@@ -563,35 +475,23 @@ export function buildContextCommands(
         label: ctxCmd(t, "ctx-labelgen-settings", "l"),
         keywords: ctxCmdKeywords(t, "ctx-labelgen-settings"),
         icon: "gear",
-        href: "/admin/settings",
+        href: "/settings/general",
       },
       {
         id: "ctx-labelgen-users",
         label: ctxCmd(t, "ctx-labelgen-users", "l"),
         keywords: ctxCmdKeywords(t, "ctx-labelgen-users"),
         icon: "users",
-        href: "/admin/users",
+        href: "/settings/members",
       },
       {
         id: "ctx-labelgen-tpl",
         label: ctxCmd(t, "ctx-labelgen-tpl", "l"),
         keywords: ctxCmdKeywords(t, "ctx-labelgen-tpl"),
         icon: "gear",
-        href: "/admin/templates",
+        href: "/settings/templates",
       },
     );
-    return out;
-  }
-
-  const tplEdit = /^\/admin\/templates\/([^/]+)\/edit$/.exec(path);
-  if (tplEdit?.[1]) {
-    out.push({
-      id: "ctx-tpl-edit-list",
-      label: ctxCmd(t, "ctx-tpl-edit-list", "l"),
-      keywords: ctxCmdKeywords(t, "ctx-tpl-edit-list"),
-      icon: "gear",
-      href: "/admin/templates",
-    });
     return out;
   }
 
@@ -606,7 +506,7 @@ export function buildContextCommands(
     return out;
   }
 
-  if (path === "/profile") {
+  if (path === "/settings/account") {
     out.push(
       {
         id: "ctx-profile-home",
@@ -620,7 +520,7 @@ export function buildContextCommands(
         label: ctxCmd(t, "ctx-profile-search", "l"),
         keywords: ctxCmdKeywords(t, "ctx-profile-search"),
         icon: "magnifyingGlass",
-        href: "/search",
+        href: "/items?q=",
       },
       {
         id: "ctx-profile-user",

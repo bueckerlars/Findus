@@ -42,7 +42,7 @@ func newEnv(t *testing.T) env {
 	lb, tp, inv, st := sqlite.NewLabelRepo(db), sqlite.NewItemTemplateRepo(db), sqlite.NewInviteRepo(db), sqlite.NewSettingsRepo(db)
 	s := &handler.Server{Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Config: config.Config{DataDir: dir}, DB: db,
 		Users: u, Groups: g, Locs: l, Items: i, ItemQRTokens: q, Labels: lb, Templates: tp, Invites: inv, Settings: st, MCP: sqlite.NewMCPRepo(db),
-		Auth:      &service.Auth{Users: u, Settings: st, Invites: inv},
+		Auth:      &service.Auth{Users: u, Settings: st, Invites: inv, Groups: g},
 		Admin:     &service.Admin{Users: u, Settings: st, Invites: inv, Groups: g},
 		Inventory: &service.Inventory{Locations: l, Items: i, ItemQRTokens: q, Labels: lb, Templates: tp, Settings: st, ItemAttachments: sqlite.NewItemAttachmentRepo(db)},
 		QR:        &service.QR{}, JWTSecret: key}

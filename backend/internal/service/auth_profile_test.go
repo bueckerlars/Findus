@@ -31,6 +31,15 @@ func TestAuthUpdateProfile(t *testing.T) {
 	require.Equal(t, "alice2", out.Username)
 	require.Equal(t, "alice2@example.com", out.Email)
 
-	_, err = auth.UpdateProfile(ctx, u.ID, "alice2", "alice2@example.com", "wrongpassword", "")
+	_, err = auth.UpdateProfile(ctx, u.ID, "alice2", "other@example.com", "wrongpassword", "")
 	require.ErrorIs(t, err, domain.ErrInvalidCurrentPassword)
+
+	_, err = auth.UpdateProfile(ctx, u.ID, "alice3", "alice2@example.com", "wrongpassword", "")
+	require.ErrorIs(t, err, domain.ErrInvalidCurrentPassword)
+	_, err = auth.UpdateProfile(ctx, u.ID, "alice2", "alice2@example.com", "", "anotherpass12")
+	require.ErrorIs(t, err, domain.ErrInvalidCurrentPassword)
+
+	// Unchanged name and e-mail (avatar-only save) need no password.
+	_, err = auth.UpdateProfile(ctx, u.ID, "alice2", "alice2@example.com", "", "")
+	require.NoError(t, err)
 }

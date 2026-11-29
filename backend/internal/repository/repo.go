@@ -14,6 +14,8 @@ type UserRepository interface {
 	GetByUsername(ctx context.Context, username string) (*domain.User, error)
 	GetByEmail(ctx context.Context, email string) (*domain.User, error)
 	List(ctx context.Context) ([]domain.User, error)
+	// Delete removes the account; sessions, invites, group links and MCP access go with it (ON DELETE CASCADE).
+	Delete(ctx context.Context, id string) error
 	Update(ctx context.Context, u *domain.User) error
 	// BumpSessionVersion invalidates all sessions of a user and returns the new version.
 	BumpSessionVersion(ctx context.Context, id string) (int, error)
@@ -27,12 +29,30 @@ type LocationRepository interface {
 	Delete(ctx context.Context, id string) error
 	ListChildren(ctx context.Context, parentID *string) ([]domain.Location, error)
 	PathFromRoot(ctx context.Context, id string) ([]domain.LocationPathElement, error)
+	PathsFor(ctx context.Context, ids []string) (map[string][]domain.LocationPathElement, error)
 	ListRecentByUpdated(ctx context.Context, limit int) ([]domain.Location, error)
 	ListAll(ctx context.Context, limit int) ([]domain.Location, error)
 	ListAllExport(ctx context.Context) ([]domain.Location, error)
 	// ChildCountsByParentID returns how many locations have each parent_id (direct children only).
 	ChildCountsByParentID(ctx context.Context) (map[string]int64, error)
+	// ItemCountsByLocationID returns how many items sit directly in each location (zero counts are omitted).
+	ItemCountsByLocationID(ctx context.Context) (map[string]int64, error)
 	Count(ctx context.Context) (int64, error)
+}
+
+// ItemFilter narrows ListFiltered. Zero values mean "no filter".
+type ItemFilter struct {
+	Query        string   // full-text search (same ranking source as /api/search, capped at 200 hits)
+	LocationID   string   // items in this location ...
+	Recursive    bool     // ... and all its descendants
+	LabelIDs     []string // item has ANY of these labels
+	Template     string
+	HasPhoto     *bool
+	UpdatedSince *time.Time // only items updated at or after this instant
+	Sort         string     // name (default), updated, created, id
+	Desc         bool
+	Limit        int // default 100, max 500
+	Offset       int
 }
 
 type ItemRepository interface {
@@ -52,6 +72,12 @@ type ItemRepository interface {
 	ListLabelsForItem(ctx context.Context, itemID string) ([]domain.Label, error)
 	CountByTemplateType(ctx context.Context, templateType string) (int64, error)
 	ReassignTemplateType(ctx context.Context, fromID, toID string) error
+	// ListFiltered returns one page of items matching f plus the total number of matches.
+	ListFiltered(ctx context.Context, f ItemFilter) ([]domain.Item, int, error)
+	// ListLabelsForItems batch-loads labels per item id.
+	ListLabelsForItems(ctx context.Context, itemIDs []string) (map[string][]domain.Label, error)
+	// MoveMany sets location_id on all items in one transaction and returns the ids that do not exist.
+	MoveMany(ctx context.Context, ids []string, locationID string, at time.Time) (missing []string, err error)
 	UpdateItemSearchDenorm(ctx context.Context, itemID, searchLabels, searchLocation, searchBody string) error
 	UpdateSearchLocationForItemsAtLocation(ctx context.Context, locationID, searchLocation string) error
 	// MigrateItemPrimaryKeys runs inside a new DB transaction (PRAGMA foreign_keys=OFF) and updates item_labels then items.
@@ -91,6 +117,7 @@ type InviteRepository interface {
 	Create(ctx context.Context, inv *domain.Invite) error
 	GetByToken(ctx context.Context, token string) (*domain.Invite, error)
 	MarkUsed(ctx context.Context, id string, at time.Time) error
+	Revoke(ctx context.Context, id string, at time.Time) error
 	ListRecent(ctx context.Context, limit int) ([]domain.Invite, error)
 }
 

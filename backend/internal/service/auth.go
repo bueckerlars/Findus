@@ -21,6 +21,8 @@ type Auth struct {
 	Users    repository.UserRepository
 	Settings repository.SettingsRepository
 	Invites  repository.InviteRepository
+	// Groups is optional; without it invite group assignments are ignored.
+	Groups repository.PermissionGroupRepository
 	// SetupToken, if set, is required to create the first (admin) account.
 	SetupToken string
 
@@ -98,7 +100,7 @@ func (a *Auth) Register(ctx context.Context, username, email, password, inviteTo
 			if err != nil {
 				return nil, domain.ErrInvalidInvite
 			}
-			if inv.UsedAt != nil || time.Now().After(inv.ExpiresAt) {
+			if inv.Status(time.Now()) != domain.InviteOpen {
 				return nil, domain.ErrInvalidInvite
 			}
 			consumedInvite = inv
@@ -133,11 +135,24 @@ func (a *Auth) Register(ctx context.Context, username, email, password, inviteTo
 		UpdatedAt:    now,
 		UITheme:      domain.DefaultUITheme,
 	}
+	// Claim the invite before creating the account so two parallel sign-ups cannot share one link.
+	if consumedInvite != nil {
+		if err := a.Invites.MarkUsed(ctx, consumedInvite.ID, now); err != nil {
+			return nil, domain.ErrInvalidInvite
+		}
+	}
 	if err := a.Users.Create(ctx, u); err != nil {
 		return nil, err
 	}
-	if consumedInvite != nil {
-		if err := a.Invites.MarkUsed(ctx, consumedInvite.ID, now); err != nil {
+	if consumedInvite != nil && a.Groups != nil && len(consumedInvite.GroupIDs) > 0 {
+		// A group deleted since the invite was made is skipped.
+		var gids []string
+		for _, id := range consumedInvite.GroupIDs {
+			if _, err := a.Groups.GetGroup(ctx, id); err == nil {
+				gids = append(gids, id)
+			}
+		}
+		if err := a.Groups.ReplaceUserGroups(ctx, u.ID, gids); err != nil {
 			return nil, err
 		}
 	}
@@ -154,13 +169,16 @@ func (a *Auth) UpdateProfile(ctx context.Context, userID, username, email, curre
 	if err != nil {
 		return nil, err
 	}
-	if err := bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(currentPassword)); err != nil {
-		return nil, domain.ErrInvalidCurrentPassword
-	}
 	username = strings.TrimSpace(username)
 	emailNorm, err := normalizeRegistrationEmail(email)
 	if err != nil {
 		return nil, err
+	}
+	// Re-authenticate only for changes that could hand the account over (name, e-mail, password); avatar-only saves need no password.
+	if username != u.Username || emailNorm != u.Email || strings.TrimSpace(newPassword) != "" {
+		if err := bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(currentPassword)); err != nil {
+			return nil, domain.ErrInvalidCurrentPassword
+		}
 	}
 	if err := validateProfileUsernameEmail(username); err != nil {
 		return nil, err
@@ -269,4 +287,31 @@ func validateUserCreds(username, emailNorm, password string) error {
 		return fmt.Errorf("%w: password min 10 chars", domain.ErrValidation)
 	}
 	return nil
+}
+
+// InviteInfo is what the registration page may learn about an invite link.
+type InviteInfo struct {
+	Valid     bool        `json:"valid"`
+	Inviter   string      `json:"inviter,omitempty"`
+	Role      domain.Role `json:"role,omitempty"`
+	ExpiresAt *time.Time  `json:"expires_at,omitempty"`
+}
+
+// LookupInvite reports whether token is an open invite. Used, expired, revoked and unknown tokens look the same.
+func (a *Auth) LookupInvite(ctx context.Context, token string) (InviteInfo, error) {
+	inv, err := a.Invites.GetByToken(ctx, strings.TrimSpace(token))
+	if errors.Is(err, domain.ErrNotFound) {
+		return InviteInfo{}, nil
+	}
+	if err != nil {
+		return InviteInfo{}, err
+	}
+	if inv.Status(time.Now()) != domain.InviteOpen {
+		return InviteInfo{}, nil
+	}
+	info := InviteInfo{Valid: true, Role: inv.Role, ExpiresAt: &inv.ExpiresAt}
+	if u, err := a.Users.GetByID(ctx, inv.CreatedBy); err == nil {
+		info.Inviter = u.Username
+	}
+	return info, nil
 }

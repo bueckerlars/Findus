@@ -61,7 +61,7 @@ func main() {
 	invites := sqlite.NewInviteRepo(db)
 	settings := sqlite.NewSettingsRepo(db)
 
-	authSvc := &service.Auth{Users: users, Settings: settings, Invites: invites}
+	authSvc := &service.Auth{Users: users, Settings: settings, Invites: invites, Groups: groups}
 	userCount, err := users.Count(ctx)
 	if err != nil {
 		panic(err)

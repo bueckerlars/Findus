@@ -1,7 +1,7 @@
 import { ref, computed } from "vue";
 import type { User } from "./api";
-import { api } from "./api";
-import { applyFxTheme, persistLastUserFxTheme, resetFxTheme } from "./composables/useFxTheme";
+import { api, postJson } from "./api";
+import { persistLastUserTheme, resetTheme } from "./composables/useTheme";
 
 const user = ref<User | null | undefined>(undefined);
 const permissions = ref<string[]>([]);
@@ -26,10 +26,9 @@ async function refresh() {
   } finally {
     if (typeof document !== "undefined") {
       if (user.value) {
-        applyFxTheme(user.value.theme);
-        persistLastUserFxTheme(user.value.theme);
+        persistLastUserTheme(user.value.theme);
       } else {
-        resetFxTheme();
+        resetTheme();
       }
     }
   }
@@ -49,6 +48,14 @@ export function canAccessAnyPermission(required: string[]): boolean {
   return required.some((p) => permissions.value.includes(p));
 }
 
+/** Ends the session; the caller navigates (usually to /login). */
+async function logout() {
+  await postJson("/api/auth/logout", {});
+  user.value = null;
+  permissions.value = [];
+  accessGroups.value = [];
+}
+
 export function useSession() {
-  return { user, isAdmin, permissions, accessGroups, can, refresh };
+  return { user, isAdmin, permissions, accessGroups, can, refresh, logout };
 }

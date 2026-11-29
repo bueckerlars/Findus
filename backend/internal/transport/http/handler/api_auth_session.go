@@ -17,6 +17,7 @@ type apiUser struct {
 	Role       string    `json:"role"`
 	IsActive   bool      `json:"is_active"`
 	Theme      string    `json:"theme"`
+	Nav        string    `json:"nav"`
 	AvatarPath *string   `json:"avatar_path,omitempty"`
 	CreatedAt  time.Time `json:"created_at"`
 	UpdatedAt  time.Time `json:"updated_at"`
@@ -31,6 +32,7 @@ func apiUserFrom(u *domain.User) apiUser {
 		ID: u.ID, Username: u.Username, Email: u.Email,
 		Role: string(u.Role), IsActive: u.IsActive,
 		Theme:      domain.NormalizeUITheme(u.UITheme),
+		Nav:        domain.NormalizeUINav(u.UINav),
 		AvatarPath: u.AvatarPath,
 		CreatedAt:  u.CreatedAt,
 		UpdatedAt:  u.UpdatedAt,
@@ -242,4 +244,20 @@ func (s *Server) APIAuthRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.writeJSON(w, http.StatusOK, map[string]string{"next": "/"})
+}
+
+// APIAuthInvite tells the registration page who invited the visitor. Public; any token that is not an open invite
+// answers {"valid":false}.
+func (s *Server) APIAuthInvite(w http.ResponseWriter, r *http.Request) {
+	if !s.limits.allow("invite-ip:"+s.clientIP(r), 60, time.Hour) {
+		s.tooManyRequests(w)
+		return
+	}
+	info, err := s.Auth.LookupInvite(r.Context(), r.URL.Query().Get("token"))
+	if err != nil {
+		s.Log.Error("invite lookup", "err", err)
+		s.writeJSONError(w, http.StatusInternalServerError, "server error")
+		return
+	}
+	s.writeJSON(w, http.StatusOK, info)
 }

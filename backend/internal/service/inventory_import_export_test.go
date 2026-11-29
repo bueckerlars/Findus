@@ -50,7 +50,7 @@ func TestInventoryExportImportRoundtripJSON(t *testing.T) {
 
 	inv1 := newTestInventory(db1)
 	parent := "loc_basement"
-	_, err = inv1.CreateLocation(ctx, "ZetaImportChild", "import test child", &parent)
+	_, err = inv1.CreateLocation(ctx, "ZetaImportChild", "import test child", "", &parent)
 	require.NoError(t, err)
 
 	bundle, err := inv1.BuildInventoryExportBundle(ctx)
@@ -110,7 +110,7 @@ func TestInventoryImportItemWithLabels(t *testing.T) {
 	labelID := lbs[0].ID
 
 	parent := "loc_basement"
-	loc, err := inv1.CreateLocation(ctx, "LabelImportLoc", "x", &parent)
+	loc, err := inv1.CreateLocation(ctx, "LabelImportLoc", "x", "", &parent)
 	require.NoError(t, err)
 
 	it, err := inv1.CreateItem(ctx, "LabelledThing", "d", loc.ID, domain.TemplateType("standard"), json.RawMessage(`{}`), json.RawMessage(`{}`), []string{labelID})
@@ -133,3 +133,58 @@ func TestInventoryImportItemWithLabels(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, lb2)
 }
+
+func TestLocationIconValidateUpdateExport(t *testing.T) {
+	ctx := context.Background()
+	db, err := sqlite.OpenDB(ctx, t.TempDir())
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	inv := newTestInventory(db)
+
+	_, err = inv.CreateLocation(ctx, "Bad", "", "rocket", nil)
+	require.ErrorIs(t, err, domain.ErrValidation)
+
+	l, err := inv.CreateLocation(ctx, "Keller2", "", "cellar", nil)
+	require.NoError(t, err)
+	got, err := inv.Locations.GetByID(ctx, l.ID)
+	require.NoError(t, err)
+	require.Equal(t, "cellar", got.Icon)
+
+	_, err = inv.UpdateLocation(ctx, l.ID, "Keller2", "", ptr("nope"), nil)
+	require.ErrorIs(t, err, domain.ErrValidation)
+	_, err = inv.UpdateLocation(ctx, l.ID, "Keller2", "", ptr("garage"), nil)
+	require.NoError(t, err)
+	got, _ = inv.Locations.GetByID(ctx, l.ID)
+	require.Equal(t, "garage", got.Icon)
+	_, err = inv.UpdateLocation(ctx, l.ID, "Keller2", "", ptr(""), nil)
+	require.NoError(t, err)
+	got, _ = inv.Locations.GetByID(ctx, l.ID)
+	require.Equal(t, "", got.Icon)
+	_, err = inv.UpdateLocation(ctx, l.ID, "Keller2", "", ptr("box"), nil)
+	require.NoError(t, err)
+	// Omitted icon (nil) keeps the stored one.
+	_, err = inv.UpdateLocation(ctx, l.ID, "Keller3", "", nil, nil)
+	require.NoError(t, err)
+	got, _ = inv.Locations.GetByID(ctx, l.ID)
+	require.Equal(t, "box", got.Icon)
+
+	bundle, err := inv.BuildInventoryExportBundle(ctx)
+	require.NoError(t, err)
+	zb, err := service.EncodeInventoryCSVZIP(bundle)
+	require.NoError(t, err)
+	b2, err := service.DecodeInventoryCSVZIP(zb)
+	require.NoError(t, err)
+
+	for name, b := range map[string]*service.InventoryExportBundle{"json": bundle, "csv": b2} {
+		db2, err := sqlite.OpenDB(ctx, t.TempDir())
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = db2.Close() })
+		inv2 := newTestInventory(db2)
+		runImportWithTx(t, ctx, db2, inv2, b)
+		g, err := inv2.Locations.GetByID(ctx, l.ID)
+		require.NoError(t, err, name)
+		require.Equal(t, "box", g.Icon, name)
+	}
+}
+
+func ptr(s string) *string { return &s }

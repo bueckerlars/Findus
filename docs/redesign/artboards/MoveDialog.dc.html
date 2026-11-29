@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Findus Verschieben</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/10e7ac11ab3913b95c22a7c8b37bec41">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="fx stage" style="width: 1280px; height: 800px">
+  <div class="scrim">
+    <div role="dialog" aria-modal="true" aria-labelledby="mt" class="dlg" style="max-width: 520px; height: 640px">
+      <div class="dlg-h">
+        <h2 id="mt" class="h3">2 Artikel verschieben</h2>
+        <button type="button" class="btn ghost icon" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+      </div>
+      <div class="dlg-b" style="flex: 1; gap: 12px">
+        <p class="help" style="margin-top: -8px">Lichterkette außen und Verlängerungskabel, jetzt in Keller › Regal A</p>
+        <label for="ms" style="display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px; border: 1px solid var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); border-radius: 6px">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true" style="color: var(--muted)"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+          <input id="ms" placeholder="Ort suchen" style="flex: 1; border: 0; outline: 0; background: transparent; font-size: 15px; color: var(--ink)">
+        </label>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center">
+          <span class="mut" style="font-size: 13px">Zuletzt:</span>
+          <button type="button" class="chip" style="height: 30px">Garage › Regal B</button>
+          <button type="button" class="chip" style="height: 30px">Dachboden</button>
+        </div>
+        <div role="tree" aria-label="Ziel-Ort" style="flex: 1; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 6px">
+          <div role="treeitem" class="tree"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>Garage</div>
+          <div role="treeitem" aria-expanded="true" class="tree"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="transform: rotate(90deg)"><path d="M9 6l6 6-6 6"></path></svg>Keller</div>
+          <div role="treeitem" aria-disabled="true" class="tree" style="padding-left: 30px; color: var(--muted)">Regal A<span class="n">aktuell</span></div>
+          <div role="treeitem" aria-selected="true" class="tree on" style="padding-left: 30px">Regal C
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true" style="margin-left: auto"><path d="M5 12l5 5L19 7"></path></svg></div>
+          <div role="treeitem" class="tree" style="padding-left: 30px">Vorratsraum</div>
+          <div role="treeitem" class="tree"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>Arbeitszimmer</div>
+          <div role="treeitem" class="tree"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>Küche</div>
+          <div role="treeitem" class="tree" style="padding-left: 30px">Dachboden</div>
+          <button type="button" class="btn ghost sm" style="margin: 4px 0 0 4px">+ Neuer Ort in Keller</button>
+        </div>
+      </div>
+      <div class="dlg-f">
+        <button type="button" class="btn ghost">Abbrechen</button>
+        <button type="button" class="btn pri">Nach Regal C verschieben</button>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

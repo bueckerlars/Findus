@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Findus Einstellungen</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/10e7ac11ab3913b95c22a7c8b37bec41">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}
+.sn{display:flex;align-items:center;gap:10px;width:100%;height:40px;padding:0 12px;border:0;border-radius:8px;background:transparent;font-size:15px;font-weight:500;color:var(--ink-2);text-align:left;cursor:pointer}
+.sn:hover{background:var(--sunken)}
+.sn.on{background:var(--surface);color:var(--ink);font-weight:650;box-shadow:var(--sh-1)}
+.grp{margin:18px 12px 6px;font-size:12px;font-weight:600;color:var(--muted)}
+.sw{width:40px;height:40px;border-radius:50%;border:0;cursor:pointer}
+</style>
+</helmet>
+<div class="fx shell" style="min-height: 1100px">
+  <nav class="side" aria-label="Hauptnavigation">
+    <a class="brand" href="Main.dc.html"><svg class="logo" width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><rect class="lg-bg" width="28" height="28" rx="7"></rect><path class="lg-f" d="M9.5 7h9.5v3.4h-5.6v2.5h4.8v3.3h-4.8V21H9.5z"></path></svg>Findus</a>
+    <a class="nav" href="Main.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>Suchen</a>
+    <a class="nav" href="Places.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 4h16v7H4zM4 15h16v5H4z"></path><path d="M9 7.5h6"></path></svg>Orte<span class="cnt">19</span></a>
+    <a class="nav" href="Items.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"></path><path d="M4 7.5l8 4.5 8-4.5M12 12v9"></path></svg>Artikel<span class="cnt">412</span></a>
+    <a class="nav" href="MobileScan.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"></path></svg>Scannen</a>
+    <a class="nav" href="Tools.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2"></path><path d="M7 14h10v6H7z"></path></svg>Werkzeuge</a>
+    <div class="grow"></div>
+    <a class="nav on" href="Settings.dc.html" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg>Einstellungen</a>
+    <a class="me" href="Settings.dc.html"><span class="av">L</span>lars<span style="margin-left: auto; font-size: 12px; font-weight: 500; color: var(--side-muted)">Admin</span></a>
+  </nav>
+
+  <main class="main">
+    <div class="wrap">
+      <h1 class="h1">Einstellungen</h1>
+      <div style="display: flex; flex-wrap: wrap; gap: 36px; align-items: flex-start">
+        <nav aria-label="Einstellungsbereiche" style="flex: 1 1 200px; max-width: 220px; display: flex; flex-direction: column; gap: 2px">
+          <p class="grp" style="margin-top: 0">Für mich</p>
+          <sc-for list="{{mine}}" as="s" hint-placeholder-count="3"><button type="button" class="sn {{s.on}}" aria-current="{{s.cur}}" onClick="{{s.pick}}">{{s.label}}</button></sc-for>
+          <p class="grp">Haushalt verwalten</p>
+          <sc-for list="{{admin}}" as="s" hint-placeholder-count="5"><button type="button" class="sn {{s.on}}" aria-current="{{s.cur}}" onClick="{{s.pick}}">{{s.label}}</button></sc-for>
+        </nav>
+
+        <div style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+
+          <sc-if value="{{is.konto}}" hint-placeholder-val="{{ true }}">
+            <div style="display: flex; flex-direction: column; gap: 20px">
+              <div class="panel" style="padding: 24px; display: flex; flex-direction: column; gap: 20px">
+                <div style="display: flex; align-items: center; gap: 16px">
+                  <span class="av" style="width: 64px; height: 64px; font-size: 26px">L</span>
+                  <span style="flex: 1"><span style="display: block; font-size: 18px; font-weight: 700">lars</span><span class="mut">Admin seit März 2024</span></span>
+                  <button type="button" class="btn">Foto ändern</button>
+                </div>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px">
+                  <div class="field"><label for="u">Benutzername</label><input id="u" class="inp" value="lars"></div>
+                  <div class="field"><label for="e">E-Mail</label><input id="e" class="inp" type="email" value="lars@beispiel.de"></div>
+                  <div class="field"><label for="l">Sprache</label><select id="l" class="inp"><option>Deutsch</option><option>English</option></select></div>
+                </div>
+                <div style="display: flex; justify-content: flex-end"><button type="button" class="btn pri">Speichern</button></div>
+              </div>
+              <div class="panel">
+                <div class="line"><span style="flex: 1"><span style="display: block; font-weight: 600">Passwort</span><span class="mut">Zum Ändern brauchst du dein aktuelles Passwort.</span></span><a href="SmallDialogs.dc.html" class="btn">Passwort ändern</a></div>
+                <div class="line"><span style="flex: 1"><span style="display: block; font-weight: 600">Abmelden</span><span class="mut">Beendet die Sitzung in diesem Browser.</span></span><button type="button" class="btn">Abmelden</button></div>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{is.look}}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; flex-direction: column; gap: 20px">
+              <div class="panel" style="padding: 24px; display: flex; flex-direction: column; gap: 24px">
+                <div class="field"><span class="flabel">Modus</span><div class="seg" role="group" aria-label="Modus"><button type="button">Hell</button><button type="button">Dunkel</button><button type="button" class="on" aria-pressed="true">Wie System</button></div></div>
+                <div class="field"><span class="flabel">Akzentfarbe</span>
+                  <div style="display: flex; gap: 12px">
+                    <button type="button" class="sw" aria-label="Petrol, ausgewählt" aria-pressed="true" style="background: #0F7B6C; outline: 2px solid var(--ink); outline-offset: 3px"></button>
+                    <button type="button" class="sw" aria-label="Blau" style="background: #2856A8"></button>
+                    <button type="button" class="sw" aria-label="Koralle" style="background: #C2502E"></button>
+                    <button type="button" class="sw" aria-label="Violett" style="background: #6A3FA8"></button>
+                    <button type="button" class="sw" aria-label="Beere" style="background: #A3305E"></button>
+                  </div>
+                </div>
+              </div>
+              <div class="panel">
+                <div class="line" style="flex-direction: column; align-items: flex-start; gap: 4px"><span style="font-weight: 650">Seitenleiste</span><span class="help">Was in der Seitenleiste und unten auf dem Handy steht. Ziehen zum Sortieren.</span></div>
+                <sc-for list="{{sidebar}}" as="n" hint-placeholder-count="7">
+                  <div class="line">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="color: var(--line-hover)"><circle cx="9" cy="6" r="1.6"></circle><circle cx="15" cy="6" r="1.6"></circle><circle cx="9" cy="12" r="1.6"></circle><circle cx="15" cy="12" r="1.6"></circle><circle cx="9" cy="18" r="1.6"></circle><circle cx="15" cy="18" r="1.6"></circle></svg>
+                    <span style="flex: 1; font-weight: 500">{{n.label}}<span class="mut" style="margin-left: 8px">{{n.hint}}</span></span>
+                    <button type="button" class="tog" role="switch" aria-checked="{{n.on}}" aria-label="{{n.label}} anzeigen" disabled="{{n.fixed}}" onClick="{{n.flip}}"></button>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{is.mcp}}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; flex-direction: column; gap: 20px">
+              <p class="help">Verbinde einen KI-Agenten über MCP mit deinem Inventar und lege fest, was er darf.</p>
+              <div class="panel" style="padding: 20px; display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end">
+                <div class="field" style="flex: 1 1 320px"><label for="ep">Endpunkt</label><input id="ep" class="inp mono" readonly value="https://findus.beispiel.de/mcp" style="font-size: 14px; background: var(--surface-2)"></div>
+                <button type="button" class="btn">Kopieren</button>
+                <a href="SmallDialogs.dc.html" class="btn pri">Token erstellen</a>
+              </div>
+              <div class="panel" style="overflow-x: auto">
+                <table class="tbl">
+                  <thead><tr><th scope="col">Daten</th><th scope="col">Lesen</th><th scope="col">Anlegen</th><th scope="col">Ändern</th><th scope="col">Löschen</th></tr></thead>
+                  <tbody>
+                    <tr><td style="font-weight: 600">Artikel</td><td><input type="checkbox" class="cb" checked aria-label="Artikel lesen"></td><td><input type="checkbox" class="cb" checked aria-label="Artikel anlegen"></td><td><input type="checkbox" class="cb" checked aria-label="Artikel ändern"></td><td><input type="checkbox" class="cb" aria-label="Artikel löschen"></td></tr>
+                    <tr><td style="font-weight: 600">Orte</td><td><input type="checkbox" class="cb" checked aria-label="Orte lesen"></td><td><input type="checkbox" class="cb" aria-label="Orte anlegen"></td><td><input type="checkbox" class="cb" aria-label="Orte ändern"></td><td><input type="checkbox" class="cb" aria-label="Orte löschen"></td></tr>
+                    <tr><td style="font-weight: 600">Labels</td><td><input type="checkbox" class="cb" checked aria-label="Labels lesen"></td><td><input type="checkbox" class="cb" aria-label="Labels anlegen"></td><td><input type="checkbox" class="cb" aria-label="Labels ändern"></td><td><input type="checkbox" class="cb" aria-label="Labels löschen"></td></tr>
+                    <tr><td style="font-weight: 600">Anhänge</td><td><input type="checkbox" class="cb" checked aria-label="Anhänge lesen"></td><td><input type="checkbox" class="cb" aria-label="Anhänge anlegen"></td><td><input type="checkbox" class="cb" aria-label="Anhänge ändern"></td><td><input type="checkbox" class="cb" aria-label="Anhänge löschen"></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{is.people}}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; flex-direction: column; gap: 20px">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap"><p class="help">Rechte vergibst du über Gruppen. Admins dürfen alles.</p><a href="SmallDialogs.dc.html" class="btn pri">Person einladen</a></div>
+              <div class="panel" style="overflow-x: auto">
+                <table class="tbl">
+                  <thead><tr><th scope="col">Name</th><th scope="col">Gruppe</th><th scope="col">Status</th><th scope="col"><span style="position: absolute; left: -9999px">Aktionen</span></th></tr></thead>
+                  <tbody>
+                    <tr><td><span style="display: flex; align-items: center; gap: 10px; font-weight: 600"><span class="av" style="width: 28px; height: 28px; font-size: 12px">L</span>lars</span></td><td><span class="lbl c4">Admin</span></td><td>Aktiv</td><td style="text-align: right"><a href="SmallDialogs.dc.html" class="btn sm">Bearbeiten</a></td></tr>
+                    <tr><td><span style="display: flex; align-items: center; gap: 10px; font-weight: 600"><span class="av c1" style="width: 28px; height: 28px; font-size: 12px">J</span>jana</span></td><td><span class="lbl c1">Familie</span></td><td>Aktiv</td><td style="text-align: right"><a href="SmallDialogs.dc.html" class="btn sm">Bearbeiten</a></td></tr>
+                    <tr><td><span style="display: flex; align-items: center; gap: 10px; font-weight: 600"><span class="av c5" style="width: 28px; height: 28px; font-size: 12px">T</span>nachbar.tom</span></td><td><span class="lbl c5">Nur lesen</span></td><td>Aktiv</td><td style="text-align: right"><a href="SmallDialogs.dc.html" class="btn sm">Bearbeiten</a></td></tr>
+                    <tr><td><span style="display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--muted)"><span class="av" style="width: 28px; height: 28px; font-size: 12px; background: var(--sunken); color: var(--muted)">M</span>mia@beispiel.de</span></td><td><span class="lbl c1">Familie</span></td><td class="mut">Einladung offen</td><td style="text-align: right"><button type="button" class="btn sm">Link kopieren</button></td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="panel">
+                <div class="line"><span class="lbl c1">Familie</span><span class="mut" style="flex: 1">Darf Artikel, Orte und Labels bearbeiten · 2 Personen</span><a href="AdminDialogs.dc.html" class="btn sm">Rechte</a></div>
+                <div class="line"><span class="lbl c5">Nur lesen</span><span class="mut" style="flex: 1">Darf alles sehen, nichts ändern · 1 Person</span><a href="AdminDialogs.dc.html" class="btn sm">Rechte</a></div>
+                <div class="line"><button type="button" class="btn sm" style="border-style: dashed; box-shadow: none">Neue Gruppe</button></div>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{is.labels}}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; flex-direction: column; gap: 20px">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap"><p class="help">Labels legst du auch direkt am Artikel an. Hier benennst du sie um, färbst oder löschst sie.</p><a href="SmallDialogs.dc.html" class="btn pri">Neues Label</a></div>
+              <div class="panel">
+                <div class="line"><span class="lbl c1"><span class="dot"></span>Werkzeug</span><span class="mut" style="flex: 1">58 Artikel · schlägt Elektrowerkzeug vor</span><a href="SmallDialogs.dc.html" class="btn sm">Bearbeiten</a></div>
+                <div class="line"><span class="lbl c2"><span class="dot"></span>Elektronik</span><span class="mut" style="flex: 1">73 Artikel</span><a href="SmallDialogs.dc.html" class="btn sm">Bearbeiten</a></div>
+                <div class="line"><span class="lbl c4"><span class="dot"></span>Camping</span><span class="mut" style="flex: 1">19 Artikel</span><a href="SmallDialogs.dc.html" class="btn sm">Bearbeiten</a></div>
+                <div class="line"><span class="lbl c3"><span class="dot"></span>Saisonal</span><span class="mut" style="flex: 1">31 Artikel</span><a href="SmallDialogs.dc.html" class="btn sm">Bearbeiten</a></div>
+                <div class="line"><span class="lbl c5"><span class="dot"></span>Dokumente</span><span class="mut" style="flex: 1">22 Artikel · schlägt Dokument vor</span><a href="SmallDialogs.dc.html" class="btn sm">Bearbeiten</a></div>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{is.templates}}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; flex-direction: column; gap: 20px">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap"><p class="help">Vorlagen geben einem Artikel feste Felder, zum Beispiel Seriennummer und Garantie.</p><a href="AdminDialogs.dc.html" class="btn pri">Neue Vorlage</a></div>
+              <div class="panel">
+                <div class="line"><span class="ic c1" style="width: 34px; height: 34px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"></path></svg></span><span style="flex: 1; font-weight: 600">Elektrowerkzeug</span><span class="mut">6 Felder · 41 Artikel</span><a href="AdminDialogs.dc.html" class="btn sm">Bearbeiten</a></div>
+                <div class="line"><span class="ic c2" style="width: 34px; height: 34px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"></path></svg></span><span style="flex: 1; font-weight: 600">Elektronik</span><span class="mut">5 Felder · 73 Artikel</span><a href="AdminDialogs.dc.html" class="btn sm">Bearbeiten</a></div>
+                <div class="line"><span class="ic c5" style="width: 34px; height: 34px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"></path></svg></span><span style="flex: 1; font-weight: 600">Dokument</span><span class="mut">3 Felder · 22 Artikel</span><a href="AdminDialogs.dc.html" class="btn sm">Bearbeiten</a></div>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{is.general}}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; flex-direction: column; gap: 20px">
+              <div class="panel" style="padding: 24px; display: flex; flex-direction: column; gap: 10px">
+                <span class="flabel">Wer darf ein Konto anlegen?</span>
+                <div class="seg" role="group" aria-label="Registrierung" style="align-self: flex-start"><button type="button">Nur Admins</button><button type="button" class="on" aria-pressed="true">Mit Einladung</button><button type="button">Jeder</button></div>
+              </div>
+              <div class="panel" style="padding: 24px; display: flex; flex-direction: column; gap: 16px">
+                <span class="flabel">Format der Artikel-IDs</span>
+                <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end">
+                  <div class="field"><label for="p">Präfix</label><input id="p" class="inp" value="item" style="width: 140px"></div>
+                  <div class="field"><label for="w">Stellen</label><input id="w" class="inp" value="4" style="width: 80px"></div>
+                  <span class="mut" style="height: 44px; display: flex; align-items: center; gap: 8px">Beispiel <span class="id">item-0042</span></span>
+                </div>
+                <p class="note" style="margin: 0">Ändert die ID aller 412 Artikel. Gedruckte QR-Codes bleiben gültig, gespeicherte Links auf Artikel nicht.</p>
+                <div><button type="button" class="btn pri">Übernehmen</button></div>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{is.data}}" hint-placeholder-val="{{ false }}">
+            <div class="panel">
+              <div class="line"><span class="ic c4" style="width: 36px; height: 36px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg></span><span style="flex: 1"><span style="display: block; font-weight: 600">Komplettes Backup</span><span class="mut">Datenbank und alle Fotos als ZIP. Zum Wiederherstellen.</span></span><button type="button" class="btn pri">Herunterladen</button></div>
+              <div class="line"><span class="ic c1" style="width: 36px; height: 36px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg></span><span style="flex: 1"><span style="display: block; font-weight: 600">Inventar exportieren</span><span class="mut">Orte, Labels, Vorlagen und Artikel, ohne Fotos und Konten</span></span><button type="button" class="btn">JSON</button><button type="button" class="btn">CSV</button></div>
+              <div class="line"><span class="ic c2" style="width: 36px; height: 36px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 20V9M7 14l5-5 5 5M5 4h14"></path></svg></span><span style="flex: 1"><span style="display: block; font-weight: 600">Inventar importieren</span><span class="mut">JSON oder CSV-ZIP. Wird mit dem Bestand zusammengeführt.</span></span><button type="button" class="btn">Datei wählen</button></div>
+            </div>
+          </sc-if>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1100}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { sec: 'konto', nav: { places: true, scan: true, tools: true, items: true, labels: false } }; }
+  renderVals() {
+    const sec = this.state.sec;
+    const nav = this.state.nav;
+    const mk = (id, label) => ({ label, on: sec === id ? 'on' : '', cur: sec === id ? 'page' : 'false', pick: () => this.setState({ sec: id }) });
+    const entry = (id, label, hint) => {
+      const fixed = id === 'search' || id === 'settings';
+      const on = fixed ? true : !!nav[id];
+      return { label, hint, fixed, on: on ? 'true' : 'false', flip: () => { if (!fixed) this.setState({ nav: Object.assign({}, nav, { [id]: !on }) }); } };
+    };
+    const is = {};
+    ['konto', 'look', 'mcp', 'people', 'labels', 'templates', 'general', 'data'].forEach((i) => { is[i] = sec === i; });
+    return {
+      is,
+      sidebar: [
+        entry('search', 'Suchen', 'immer sichtbar'), entry('places', 'Orte', ''), entry('scan', 'Scannen', 'auf dem Handy die Taste in der Mitte'),
+        entry('tools', 'Werkzeuge', 'Etiketten und Drucker'), entry('items', 'Artikel', 'Tabelle oder Galerie'), entry('labels', 'Labels', ''), entry('settings', 'Einstellungen', 'immer sichtbar')
+      ],
+      mine: [mk('konto', 'Konto'), mk('look', 'Darstellung'), mk('mcp', 'KI-Zugriff')],
+      admin: [mk('people', 'Mitglieder & Rechte'), mk('labels', 'Labels'), mk('templates', 'Vorlagen'), mk('general', 'Allgemein'), mk('data', 'Daten & Backup')]
+    };
+  }
+}
+</script>
+</body>
+</html>

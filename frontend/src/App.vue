@@ -1,31 +1,21 @@
 <script setup lang="ts">
-import { ref, watch, onMounted, onUnmounted } from "vue";
+import { ref, onMounted, onUnmounted } from "vue";
 import { RouterView } from "vue-router";
 import { Toaster } from "vue-sonner";
 import "vue-sonner/style.css";
 import FxAlertDialogHost from "./components/FxAlertDialogHost.vue";
-import { useSession } from "./session";
-import { isFxDarkThemeId } from "./themes";
+import { isDark } from "./composables/useTheme";
 
-type SonnerPosition = "top-center" | "bottom-right";
+// Design: bottom right; on phones above the tab bar.
+type SonnerPosition = "bottom-center" | "bottom-right";
 
-const sonnerTheme = ref<"light" | "dark">("light");
 const sonnerPosition = ref<SonnerPosition>("bottom-right");
-const { user } = useSession();
 
 let removeToastMqListener: (() => void) | undefined;
 
 function updateToastPosition() {
-  sonnerPosition.value = window.matchMedia("(max-width: 639px)").matches ? "top-center" : "bottom-right";
+  sonnerPosition.value = window.matchMedia("(max-width: 639px)").matches ? "bottom-center" : "bottom-right";
 }
-
-watch(
-  () => user.value?.theme,
-  (t) => {
-    sonnerTheme.value = t && isFxDarkThemeId(t) ? "dark" : "light";
-  },
-  { immediate: true },
-);
 
 onMounted(() => {
   const mq = window.matchMedia("(max-width: 639px)");
@@ -42,5 +32,12 @@ onUnmounted(() => {
 <template>
   <RouterView />
   <FxAlertDialogHost />
-  <Toaster :position="sonnerPosition" :duration="4000" :rich-colors="true" :theme="sonnerTheme" />
+  <!-- Colors come from tokens (styles/fx.css, [data-sonner-toaster] block); theme only flips sonner internals. -->
+  <Toaster
+    :position="sonnerPosition"
+    :duration="5000"
+    :rich-colors="true"
+    :theme="isDark ? 'dark' : 'light'"
+    :mobile-offset="{ bottom: 'calc(96px + env(safe-area-inset-bottom, 0px))' }"
+  />
 </template>

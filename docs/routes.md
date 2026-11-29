@@ -11,6 +11,7 @@ HTTP API reference for Findus. All routes follow Go 1.22+ `net/http` `ServeMux` 
 | `GET` | `/healthz` | Liveness check — returns `200 ok` |
 | `GET` | `/api/bootstrap` | Registration flags consumed by the login/register screen |
 | `POST` | `/api/auth/login` | JSON body `{username, password}` — sets session cookie on success |
+| `GET` | `/api/auth/invite?token=` | Public. `{valid:false}` for unknown, used, expired or revoked tokens; otherwise `{valid:true, inviter, role, expires_at}`. Rate limited per IP |
 | `POST` | `/api/auth/register` | JSON body `{username, password}` — creates an account (subject to registration mode) |
 
 ---
@@ -43,41 +44,79 @@ All routes below require a valid session cookie. The Vue app calls these with `f
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/api/home` | Dashboard data (recent items, location summary) |
+| `GET` | `/api/home` | Dashboard data (recent items, location summary); each `home_locations[]` entry has `sub_location_count` and `item_count` (including sub-locations) |
 
 ### Locations
 
 | Method | Path | Notes |
 |---|---|---|
-| `GET` | `/api/locations` | List all locations |
+| `GET` | `/api/locations` | `{tree}`: nested nodes `{ID, Name, Icon, children, item_count, item_count_recursive}` (direct items, and including all sub-locations) |
 | `GET` | `/api/locations/{id}` | Location detail with nested children and items |
-| `POST` | `/api/locations` | Create location — **admin only** |
-| `POST` | `/api/locations/{id}` | Update location — **admin only** |
+| `POST` | `/api/locations` | Create location (`name`, `description`, `parent_id`, optional `icon` key; unknown key is 400) — **admin only** |
+| `POST` | `/api/locations/{id}` | Update location (same body; omitted `icon` keeps the stored icon, `""` resets it) — **admin only** |
 | `DELETE` | `/api/locations/{id}` | Delete location — **admin only** |
 
 ### Items
 
 | Method | Path | Notes |
 |---|---|---|
-| `GET` | `/api/items` | List items (supports filter params) |
+| `GET` | `/api/items` | Filtered, sorted, paged list — see below |
 | `GET` | `/api/items/{id}` | Item detail |
-| `POST` | `/api/items` | Create item — `multipart/form-data` (photos + template fields) |
-| `POST` | `/api/items/{id}` | Update item — `multipart/form-data` |
-| `DELETE` | `/api/items/{id}` | Delete item — **admin only** |
+| `POST` | `/api/items` | Create item — `multipart/form-data` (photos + template fields) — `items.write` |
+| `POST` | `/api/items/{id}` | Update item — `multipart/form-data`; template fields as named fields like on create (only checked when at least one is sent) — `items.write` |
+| `POST` | `/api/items/move` | Bulk move — see below — `items.write` |
+| `POST` | `/api/items/{id}/move` | Move one item `{location_id}` — `items.write` |
+| `POST` | `/api/items/{id}/delete` | Delete item — `items.write` |
 | `GET` | `/api/items/new/fields` | Template field metadata — `?template_type=` query param |
+
+**`GET /api/items`** query parameters (all optional):
+
+| Param | Meaning |
+|---|---|
+| `q` | Full-text search, same engine as `/api/search` (at most the 200 best hits are considered) |
+| `location_id` | Only items in this location; with `recursive=1` also in all descendant locations |
+| `label` | Label id, repeatable (`?label=a&label=b`). An item matches if it has **any** of them |
+| `template` | Template type id |
+| `has_photo` | `1` only items with a photo, `0` only items without |
+| `updated_since` | Only items updated at or after this instant: RFC3339 (`2026-11-01T00:00:00Z`) or a whole number of days back from now (`7`) |
+| `sort` | `name` (default, case-insensitive), `updated`, `created`, `id` |
+| `order` | `asc` (default) or `desc` |
+| `limit` | Default 100, max 500 |
+| `offset` | Default 0 |
+
+Invalid `sort`, `order`, `has_photo`, `updated_since`, `limit` or `offset` give `400`. Response:
+
+```json
+{
+  "items": [{
+    "ID": "...", "Name": "...", "Description": "...", "LocationID": "...", "TemplateType": "standard",
+    "PhotoPath": null, "CreatedAt": "...", "UpdatedAt": "...",
+    "location_name": "Home / Shelf / Box",
+    "location_path": [{"ID": "...", "Name": "Home"}],
+    "labels": [{"id": "...", "name": "red", "color": "#f00"}],
+    "template_name": "Standard",
+    "has_photo": false
+  }],
+  "total": 42, "limit": 100, "offset": 0
+}
+```
+
+`total` counts all matches ignoring `limit`/`offset`. The item fields (`ID`, `Name`, ...) are the same as before; the rest was added. `location_path` is root first, like `location_path` in `GET /api/items/{id}`.
+
+**`POST /api/items/move`** body `{"item_ids": ["..."], "location_id": "..."}` (1 to 500 ids). All moves run in one transaction. Response `{"moved": 2, "failures": [{"item_id": "...", "error": "not found"}]}`. An unknown or missing `location_id`, or an empty/oversized id list, gives `400` and moves nothing.
 
 ### Search
 
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/api/search` | Full-text search — `?q=` query param, returns matched items and locations |
-| `GET` | `/api/command-search` | Command palette results — `?q=` param; returns `{"items":[]}` for empty query |
+| `GET` | `/api/command-search` | Command palette results — `?q=` param. Returns `{"items":[{id,name,location_name}], "locations":[{id,name,icon,path,item_count}]}` (up to 12 items and 5 locations; locations match by name, `path` is `"A / B / C"`, `item_count` counts items directly in it). Empty query: both arrays empty |
 
 ### Labels
 
 | Method | Path | Notes |
 |---|---|---|
-| `GET` | `/api/labels` | List all labels |
+| `GET` | `/api/labels` | `{label_rows}`: each row `{label, chip_href, default_template_title?, item_count}` (`item_count` = items carrying the label) |
 | `GET` | `/api/labels/{id}` | Label detail |
 | `POST` | `/api/labels` | Create label — **admin only** |
 | `POST` | `/api/labels/{id}` | Update label — **admin only** |
@@ -103,12 +142,11 @@ All routes below require a valid session cookie. The Vue app calls these with `f
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/admin/backup.zip` | Download full backup archive (see [Backup & Restore](backup-restore.md)) |
-| `GET` | `/api/admin/users` | List all users |
+| `GET` | `/api/admin/users` | `{users, invites, registration_mode}`. Each invite has `ID`, `Token` (for building the invite link; admins only), `CreatedBy`, `Role`, `ExpiresAt`, `UsedAt`, `RevokedAt`, `CreatedAt` and `status`: `open`, `used`, `expired` or `revoked` |
 | `POST` | `/api/admin/users` | Create a user |
-| `DELETE` | `/api/admin/users/{id}` | Delete a user |
-| `GET` | `/api/admin/invites` | List pending invites |
-| `POST` | `/api/admin/invites` | Generate an invite token |
-| `DELETE` | `/api/admin/invites/{id}` | Revoke an invite |
+| `POST` | `/api/admin/users/{id}/delete` | Delete a user with their sessions, invites, group links and MCP access; items, locations and labels stay. `409` for yourself or the last admin, `404` if unknown |
+| `POST` | `/api/admin/invites` | Generate an invite `{role, ttl_hours, group_ids?}`; the groups are applied to the account that uses it (`400` for unknown groups). Listed invites carry `group_ids` |
+| `POST` | `/api/admin/invites/{id}/revoke` | Revoke an open invite — `404` if unknown, `409` if already used or revoked |
 | `GET` | `/api/admin/settings` | Get registration mode and other settings |
 | `POST` | `/api/admin/settings` | Update settings |
 | `GET` | `/api/admin/templates` | List item templates |

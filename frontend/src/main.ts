@@ -3,17 +3,19 @@ import { createApp, watch } from "vue";
 import App from "./App.vue";
 import { i18n, persistLocale, syncHtmlLang } from "./i18n";
 import type { SupportedLocale } from "./locale/constants";
-import { hydrateFxThemeFromStorage } from "./composables/useFxTheme";
+import { resetTheme } from "./composables/useTheme";
 import { router } from "./router";
-// Inter is bundled: loading it from Google would send every visitor's IP there.
+// Fonts are bundled: loading them from Google would send every visitor's IP there.
+import "@fontsource-variable/schibsted-grotesk/wght.css";
+import "@fontsource/jetbrains-mono/500.css";
+// Inter is only used to render NIIMBOT label text on a canvas (utils/niimbot.ts).
 import "@fontsource/inter/400.css";
-import "@fontsource/inter/500.css";
-import "@fontsource/inter/600.css";
 import "@fontsource/inter/700.css";
+import "./styles/fx.css";
 import "./style.css";
-import "./fx-dark-overrides.css";
 
-hydrateFxThemeFromStorage();
+// Last user's theme from this browser until /api/me answers (avoids a flash).
+resetTheme();
 
 const app = createApp(App);
 app.use(i18n);

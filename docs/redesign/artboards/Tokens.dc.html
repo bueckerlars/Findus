@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Findus Tokens</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/10e7ac11ab3913b95c22a7c8b37bec41">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}
+.sw{display:flex;flex-direction:column;gap:6px;font-size:12px}
+.sw span:first-child{height:52px;border-radius:10px;border:1px solid var(--line);box-shadow:var(--sh-1)}
+.sw b{font-weight:650;font-size:13px}
+.k{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted)}
+.sec{display:flex;flex-direction:column;gap:16px}
+.g6{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}
+</style>
+</helmet>
+<div class="fx" style="width: 1280px; min-height: 1760px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr))">
+  <sc-for list="{{modes}}" as="m" hint-placeholder-count="2">
+    <div class="fx {{m.cls}}" style="padding: 48px 40px; display: flex; flex-direction: column; gap: 40px">
+      <div style="display: flex; align-items: center; gap: 14px">
+        <svg class="logo" width="44" height="44" viewBox="0 0 28 28" aria-hidden="true"><rect class="lg-bg" width="28" height="28" rx="7"></rect><path class="lg-f" d="M9.5 7h9.5v3.4h-5.6v2.5h4.8v3.3h-4.8V21H9.5z"></path></svg>
+        <span><span style="display: block; font-size: 24px; font-weight: 800; letter-spacing: -0.02em">Findus</span><span class="mut">{{m.title}}</span></span>
+      </div>
+
+      <section class="sec" aria-label="Grundfarben">
+        <h2 class="h2">Flächen und Text</h2>
+        <div class="g6">
+          <div class="sw"><span style="background: var(--bg)"></span><b>bg</b><span class="k">--bg</span></div>
+          <div class="sw"><span style="background: var(--surface)"></span><b>surface</b><span class="k">--surface</span></div>
+          <div class="sw"><span style="background: var(--sunken)"></span><b>sunken</b><span class="k">--sunken</span></div>
+          <div class="sw"><span style="background: var(--ink)"></span><b>ink</b><span class="k">--ink</span></div>
+          <div class="sw"><span style="background: var(--muted)"></span><b>muted</b><span class="k">--muted</span></div>
+          <div class="sw"><span style="background: var(--line-strong)"></span><b>line</b><span class="k">--line-strong</span></div>
+        </div>
+      </section>
+
+      <section class="sec" aria-label="Akzente">
+        <h2 class="h2">Akzente</h2>
+        <div class="g6">
+          <div class="sw"><span style="background: var(--accent)"></span><b>Petrol</b><span class="k">--accent</span></div>
+          <div class="sw"><span style="background: var(--accent-soft)"></span><b>Petrol hell</b><span class="k">--accent-soft</span></div>
+          <div class="sw"><span style="background: var(--hero)"></span><b>Kopfbereich</b><span class="k">--hero</span></div>
+          <div class="sw"><span style="background: var(--sun)"></span><b>Sonne</b><span class="k">--sun</span></div>
+          <div class="sw"><span style="background: var(--tag)"></span><b>Etikett</b><span class="k">--tag</span></div>
+          <div class="sw"><span style="background: var(--danger)"></span><b>Gefahr</b><span class="k">--danger</span></div>
+        </div>
+        <p class="help">Petrol für Hauptaktionen und Fokus. Sonne nur für Scannen und Auswahl-Aktionen. Kopfbereich nur auf der Startseite. Seitenleiste folgt dem Modus: hell im hellen, dunkel im dunklen Design.</p>
+      </section>
+
+      <section class="sec" aria-label="Kategorienfarben">
+        <h2 class="h2">Kategorien: Orte, Labels, Fotos ohne Bild</h2>
+        <div class="g6">
+          <div class="sw"><span class="c1"></span><b>Blau</b><span class="k">.c1</span></div>
+          <div class="sw"><span class="c2"></span><b>Koralle</b><span class="k">.c2</span></div>
+          <div class="sw"><span class="c3"></span><b>Gold</b><span class="k">.c3</span></div>
+          <div class="sw"><span class="c4"></span><b>Grün</b><span class="k">.c4</span></div>
+          <div class="sw"><span class="c5"></span><b>Violett</b><span class="k">.c5</span></div>
+          <div class="sw"><span class="c6"></span><b>Beere</b><span class="k">.c6</span></div>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px"><span class="lbl c1"><span class="dot"></span>Werkzeug</span><span class="lbl c2"><span class="dot"></span>Elektronik</span><span class="lbl c3"><span class="dot"></span>Saisonal</span><span class="lbl c4"><span class="dot"></span>Camping</span><span class="lbl c5"><span class="dot"></span>Dokumente</span><span class="lbl c6"><span class="dot"></span>Deko</span></div>
+      </section>
+
+      <section class="sec" aria-label="Schrift">
+        <h2 class="h2">Schrift: Schibsted Grotesk, IDs in JetBrains Mono</h2>
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <span class="h1" style="font-size: 36px">Was suchst du? <span class="k">36/700 Start</span></span>
+          <span class="h1">Regal A <span class="k">32/700 Seitentitel</span></span>
+          <span class="h3">Neuer Artikel <span class="k">20/700 Dialog</span></span>
+          <span class="h2">Zuletzt bearbeitet <span class="k">17/650 Abschnitt</span></span>
+          <span style="font-size: 15px">Lichterkette außen, 20 m <span class="k">15/400 Text</span></span>
+          <span class="mut">Keller › Regal A <span class="k">14 muted</span></span>
+          <span><span class="id">item-0042</span> <span class="k">12 mono auf --tag</span></span>
+        </div>
+      </section>
+
+      <section class="sec" aria-label="Tiefe und Radien">
+        <h2 class="h2">Tiefe und Radien</h2>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px">
+          <div class="panel" style="height: 80px; display: flex; align-items: flex-end; padding: 10px"><span class="k">.panel · sh-1 · 12</span></div>
+          <div class="panel raised" style="height: 80px; display: flex; align-items: flex-end; padding: 10px"><span class="k">.raised · sh-2</span></div>
+          <div class="dlg" style="height: 80px; justify-content: flex-end; padding: 10px"><span class="k">.dlg · shadow · 16</span></div>
+        </div>
+        <p class="help">Radien: 4 Etikett-ID, 8 Felder und Knöpfe, 10 Kacheln, 12 Karten, 16 Dialoge und Kopfbereich, rund für Labels und Filter.</p>
+      </section>
+
+      <section class="sec" aria-label="Bausteine">
+        <h2 class="h2">Bausteine</h2>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+          <button type="button" class="btn pri">Speichern</button>
+          <button type="button" class="btn">Abbrechen</button>
+          <button type="button" class="btn ghost">Verwerfen</button>
+          <button type="button" class="btn sun">Verschieben nach …</button>
+          <button type="button" class="btn danger">Löschen</button>
+          <button type="button" class="btn pri" disabled>Gesperrt</button>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+          <div class="field"><label for="a{{m.cls}}">Name</label><input id="a{{m.cls}}" class="inp" value="Akku-Laubbläser"></div>
+          <div class="field"><label for="b{{m.cls}}">Fokus</label><input id="b{{m.cls}}" class="inp focus" value="Regal A"></div>
+          <div class="field"><label for="c{{m.cls}}">Fehler</label><input id="c{{m.cls}}" class="inp err" value="0458213"><span class="ferr">Muss 8 Zeichen haben.</span></div>
+          <div class="field"><label for="d{{m.cls}}">Auswahl</label><select id="d{{m.cls}}" class="inp"><option>Elektrowerkzeug</option></select></div>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+          <button type="button" class="chip">Filter</button><button type="button" class="chip on" aria-pressed="true">Aktiv</button><button type="button" class="chip add">+ Label</button>
+          <div class="seg" role="group" aria-label="Beispiel"><button type="button" class="on" aria-pressed="true">Raster</button><button type="button">Liste</button></div>
+          <button type="button" class="tog" role="switch" aria-checked="true" aria-label="Beispiel an"></button>
+          <button type="button" class="tog" role="switch" aria-checked="false" aria-label="Beispiel aus"></button>
+          <input type="checkbox" class="cb" checked aria-label="Beispiel Haken">
+          <span class="kbd">⌘K</span>
+        </div>
+        <div style="display: flex; gap: 10px; align-items: center"><div role="status" class="toast" style="flex: 1">2 Artikel verschoben<button type="button">Rückgängig</button></div></div>
+        <div class="side" style="max-width: none; border-radius: 12px; padding: 10px"><a class="nav on" href="Main.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>Aktiver Punkt</a><a class="nav" href="Places.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 4h16v7H4zM4 15h16v5H4z"></path><path d="M9 7.5h6"></path></svg>Seitenleiste<span class="cnt">19</span></a></div>
+      </section>
+    </div>
+  </sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1760}}'>
+class Component extends DCLogic {
+  renderVals() { return { modes: [{ cls: '', title: 'Hell' }, { cls: 'dark', title: 'Dunkel' }] }; }
+}
+</script>
+</body>
+</html>

@@ -18,6 +18,52 @@ func (s *Server) APIAdminHome(w http.ResponseWriter, _ *http.Request) {
 	s.writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
+// apiInvite adds the redeemability status to the invite; Token is included so admins can copy the link.
+type apiInvite struct {
+	domain.Invite
+	Status string `json:"status"`
+}
+
+func apiInvitesFrom(list []domain.Invite) []apiInvite {
+	now := time.Now()
+	out := make([]apiInvite, len(list))
+	for i := range list {
+		out[i] = apiInvite{Invite: list[i], Status: list[i].Status(now)}
+	}
+	return out
+}
+
+func (s *Server) APIAdminInviteRevoke(w http.ResponseWriter, r *http.Request) {
+	err := s.Admin.RevokeInvite(r.Context(), r.PathValue("id"))
+	switch {
+	case errors.Is(err, domain.ErrNotFound):
+		s.writeJSONError(w, http.StatusNotFound, "not found")
+	case errors.Is(err, domain.ErrConflict):
+		s.writeError(w, http.StatusConflict, err)
+	case err != nil:
+		s.writeError(w, http.StatusInternalServerError, err)
+	default:
+		s.writeJSON(w, http.StatusOK, map[string]string{"next": "/settings/members"})
+	}
+}
+
+func (s *Server) APIAdminUserDelete(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	me, _ := middleware.User(ctx)
+	id := r.PathValue("id")
+	err := s.Admin.DeleteUser(ctx, me.ID, id)
+	switch {
+	case errors.Is(err, domain.ErrNotFound):
+		s.writeJSONError(w, http.StatusNotFound, "not found")
+	case errors.Is(err, domain.ErrConflict):
+		s.writeError(w, http.StatusConflict, err)
+	case err != nil:
+		s.writeError(w, http.StatusInternalServerError, err)
+	default:
+		s.writeJSON(w, http.StatusOK, map[string]string{"next": "/settings/members"})
+	}
+}
+
 func (s *Server) APIAdminUsers(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	us, err := s.Admin.ListUsers(ctx)
@@ -46,7 +92,7 @@ func (s *Server) APIAdminUsers(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.writeJSON(w, http.StatusOK, map[string]any{
-		"users": apiUsers, "invites": list, "registration_mode": string(mode),
+		"users": apiUsers, "invites": apiInvitesFrom(list), "registration_mode": string(mode),
 	})
 }
 
@@ -78,7 +124,7 @@ func (s *Server) APIAdminUsersCreate(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	s.writeJSON(w, http.StatusOK, map[string]string{"next": "/admin/users"})
+	s.writeJSON(w, http.StatusOK, map[string]string{"next": "/settings/members"})
 }
 
 type apiAdminRoleReq struct {
@@ -102,7 +148,7 @@ func (s *Server) APIAdminUserRole(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	s.writeJSON(w, http.StatusOK, map[string]string{"next": "/admin/users"})
+	s.writeJSON(w, http.StatusOK, map[string]string{"next": "/settings/members"})
 }
 
 type apiAdminActiveReq struct {
@@ -127,12 +173,14 @@ func (s *Server) APIAdminUserActive(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	s.writeJSON(w, http.StatusOK, map[string]string{"next": "/admin/users"})
+	s.writeJSON(w, http.StatusOK, map[string]string{"next": "/settings/members"})
 }
 
 type apiAdminInviteReq struct {
 	Role     string `json:"role"`
 	TTLHours int    `json:"ttl_hours"`
+	// GroupIDs are optional permission groups applied to the account that uses the invite.
+	GroupIDs []string `json:"group_ids"`
 }
 
 func (s *Server) APIAdminInvitesCreate(w http.ResponseWriter, r *http.Request) {
@@ -153,11 +201,11 @@ func (s *Server) APIAdminInvitesCreate(w http.ResponseWriter, r *http.Request) {
 		s.writeJSONError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
-	if _, err := s.Admin.CreateInvite(ctx, u.ID, role, ttl); err != nil {
+	if _, err := s.Admin.CreateInvite(ctx, u.ID, role, ttl, req.GroupIDs); err != nil {
 		s.writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	s.writeJSON(w, http.StatusOK, map[string]string{"next": "/admin/users"})
+	s.writeJSON(w, http.StatusOK, map[string]string{"next": "/settings/members"})
 }
 
 type apiAdminSettingsReq struct {
@@ -180,7 +228,7 @@ func (s *Server) APIAdminSettingsRegistration(w http.ResponseWriter, r *http.Req
 		s.writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	s.writeJSON(w, http.StatusOK, map[string]string{"next": "/admin/settings"})
+	s.writeJSON(w, http.StatusOK, map[string]string{"next": "/settings/general"})
 }
 
 func (s *Server) APIAdminSettingsRegistrationGet(w http.ResponseWriter, r *http.Request) {
@@ -239,7 +287,7 @@ func (s *Server) APIAdminSettingsItemIDsPost(w http.ResponseWriter, r *http.Requ
 		s.writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	s.writeJSON(w, http.StatusOK, map[string]string{"next": "/admin/settings"})
+	s.writeJSON(w, http.StatusOK, map[string]string{"next": "/settings/general"})
 }
 
 type apiAdminLabelGenerateReq struct {
@@ -413,7 +461,7 @@ func (s *Server) APIAdminTemplateCreate(w http.ResponseWriter, r *http.Request) 
 		s.writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	s.writeJSON(w, http.StatusOK, map[string]string{"next": "/admin/templates"})
+	s.writeJSON(w, http.StatusOK, map[string]string{"next": "/settings/templates"})
 }
 
 func (s *Server) APIAdminTemplateGet(w http.ResponseWriter, r *http.Request) {
@@ -443,7 +491,7 @@ func (s *Server) APIAdminTemplateUpdate(w http.ResponseWriter, r *http.Request) 
 		s.writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	s.writeJSON(w, http.StatusOK, map[string]string{"next": "/admin/templates"})
+	s.writeJSON(w, http.StatusOK, map[string]string{"next": "/settings/templates"})
 }
 
 func (s *Server) APIAdminTemplateDelete(w http.ResponseWriter, r *http.Request) {
@@ -457,7 +505,7 @@ func (s *Server) APIAdminTemplateDelete(w http.ResponseWriter, r *http.Request) 
 		s.writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	s.writeJSON(w, http.StatusOK, map[string]string{"next": "/admin/templates"})
+	s.writeJSON(w, http.StatusOK, map[string]string{"next": "/settings/templates"})
 }
 
 // APIAdminTemplateNewEmpty returns defaults for new template form.
@@ -541,7 +589,7 @@ func (s *Server) APIAdminGroupsCreate(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	s.writeJSON(w, http.StatusOK, map[string]string{"id": g.ID, "next": "/admin/groups"})
+	s.writeJSON(w, http.StatusOK, map[string]string{"id": g.ID, "next": "/settings/members"})
 }
 
 func (s *Server) APIAdminGroupGet(w http.ResponseWriter, r *http.Request) {
@@ -599,7 +647,7 @@ func (s *Server) APIAdminGroupUpdate(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	s.writeJSON(w, http.StatusOK, map[string]string{"next": "/admin/groups/" + id})
+	s.writeJSON(w, http.StatusOK, map[string]string{"next": "/settings/members"})
 }
 
 func (s *Server) APIAdminGroupDelete(w http.ResponseWriter, r *http.Request) {
@@ -613,7 +661,7 @@ func (s *Server) APIAdminGroupDelete(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	s.writeJSON(w, http.StatusOK, map[string]string{"next": "/admin/groups"})
+	s.writeJSON(w, http.StatusOK, map[string]string{"next": "/settings/members"})
 }
 
 type apiAdminUserGroupsReq struct {
@@ -640,5 +688,5 @@ func (s *Server) APIAdminUserGroupsSet(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	s.writeJSON(w, http.StatusOK, map[string]string{"next": "/admin/users"})
+	s.writeJSON(w, http.StatusOK, map[string]string{"next": "/settings/members"})
 }

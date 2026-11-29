@@ -1,242 +1,190 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
-import { RouterLink } from "vue-router";
+import { computed, onMounted, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { api, postJson } from "../api";
+import { confirmAlert } from "../composables/useAlertDialog";
 import { toast } from "../composables/useToast";
-import FxToggle from "../components/primitives/FxToggle.vue";
-import FxAlert from "../components/primitives/FxAlert.vue";
-import FxPageHeader from "../components/primitives/FxPageHeader.vue";
-import FxButton from "../components/primitives/FxButton.vue";
+import { usernameInitial } from "../utils/initial";
+import { PERM_ITEMS_WRITE, PERM_LABELS_WRITE, PERM_LOCATIONS_WRITE } from "../permissions";
+import InviteDialog from "../components/settings/InviteDialog.vue";
+import MemberDialog from "../components/settings/MemberDialog.vue";
+import GroupDialog from "../components/settings/GroupDialog.vue";
+import { copyText } from "../components/settings/util";
+import { colorClass } from "../utils/colorClass";
+import type { GroupRow, InviteRow, UserRow } from "../components/settings/util";
 
+/** Settings › Mitglieder & Rechte: users, open invites and groups (Settings.dc.html, SmallDialogs, AdminDialogs). */
 const { t } = useI18n();
-
-type UserRow = {
-  id: string;
-  username: string;
-  email: string;
-  role: string;
-  is_active: boolean;
-  group_ids?: string[];
-};
-type Invite = {
-  ID: string;
-  Token: string;
-  Role: string;
-  ExpiresAt: string;
-  UsedAt?: string | null;
-};
+const route = useRoute();
+const router = useRouter();
 
 const users = ref<UserRow[]>([]);
-const invites = ref<Invite[]>([]);
-const groupOptions = ref<{ id: string; name: string }[]>([]);
+const invites = ref<InviteRow[]>([]);
+const groups = ref<GroupRow[]>([]);
+const loading = ref(true);
 const err = ref("");
 
-const newUser = ref({ username: "", email: "", password: "", role: "user" });
-const newInvite = ref({ role: "user", ttl_hours: 72 });
+const inviteOpen = ref(false);
+const memberOpen = ref(false);
+const memberUser = ref<UserRow | null>(null);
+const groupOpen = ref(false);
+const groupId = ref("");
 
-onMounted(load);
+const openInvites = computed(() => invites.value.filter((i) => i.status === "open"));
 
 async function load() {
   err.value = "";
   try {
-    const j = await api<{ users: UserRow[]; invites: Invite[] }>("/api/admin/users");
+    const [j, g] = await Promise.all([
+      api<{ users: UserRow[]; invites: InviteRow[] }>("/api/admin/users"),
+      api<{ groups: GroupRow[] }>("/api/admin/groups"),
+    ]);
     users.value = j.users;
-    invites.value = j.invites;
-    const g = await api<{ groups: { id: string; name: string }[] }>("/api/admin/groups");
-    groupOptions.value = g.groups ?? [];
+    invites.value = j.invites ?? [];
+    groups.value = g.groups ?? [];
   } catch (e) {
     err.value = e instanceof Error ? e.message : t("common.loadFailed");
+  } finally {
+    loading.value = false;
   }
 }
 
-async function setRole(uid: string, role: string) {
-  err.value = "";
+onMounted(async () => {
+  await load();
+  // Old /admin/groups/... paths redirect here with ?group=new|<id>.
+  const q = route.query.group;
+  if (typeof q === "string" && q) {
+    openGroup(q === "new" ? "" : q);
+    void router.replace({ path: route.path });
+  }
+});
+
+function groupsOf(u: UserRow): GroupRow[] {
+  return groups.value.filter((g) => u.group_ids?.includes(g.id));
+}
+
+function editMember(u: UserRow) {
+  memberUser.value = u;
+  memberOpen.value = true;
+}
+
+function openGroup(id: string) {
+  groupId.value = id;
+  groupOpen.value = true;
+}
+
+function groupDesc(g: GroupRow): string {
+  const names = [
+    [PERM_ITEMS_WRITE, t("settings.members.perm.items")],
+    [PERM_LOCATIONS_WRITE, t("settings.members.perm.locations")],
+    [PERM_LABELS_WRITE, t("settings.members.perm.labels")],
+  ]
+    .filter(([k]) => g.permissions?.includes(k!))
+    .map(([, n]) => n);
+  const what = names.length ? t("settings.members.canEditList", { list: names.join(", ") }) : t("settings.members.readOnly");
+  return `${what} · ${t("settings.members.people", { n: g.member_count }, g.member_count)}`;
+}
+
+function inviteLink(i: InviteRow) {
+  return `${window.location.origin}/register?invite=${encodeURIComponent(i.Token)}`;
+}
+
+async function copyInvite(i: InviteRow) {
+  if (await copyText(inviteLink(i))) toast.success(t("mcp.copied"));
+  else toast.error(t("mcp.copyFailed"));
+}
+
+async function revoke(i: InviteRow) {
+  const ok = await confirmAlert({
+    title: t("settings.members.revokeTitle"),
+    message: t("settings.members.revokeMsg"),
+    confirmLabel: t("settings.members.revoke"),
+    variant: "danger",
+  });
+  if (!ok) return;
   try {
-    await postJson("/api/admin/users/" + uid + "/role", { role });
+    await postJson("/api/admin/invites/" + i.ID + "/revoke", {});
+    toast.success(t("settings.members.revoked"));
     await load();
-    toast.success(t("toast.roleUpdated"));
   } catch (e) {
-    const msg = e instanceof Error ? e.message : t("toast.updateFailed");
-    err.value = msg;
-    toast.error(msg);
+    toast.error(e instanceof Error ? e.message : t("toast.updateFailed"));
   }
-}
-
-async function setActive(uid: string, active: boolean) {
-  err.value = "";
-  try {
-    await postJson("/api/admin/users/" + uid + "/active", { active });
-    await load();
-    toast.success(active ? t("toast.userActivated") : t("toast.userDeactivated"));
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : t("toast.updateFailed");
-    err.value = msg;
-    toast.error(msg);
-  }
-}
-
-async function createUser() {
-  err.value = "";
-  try {
-    await postJson("/api/admin/users", {
-      username: newUser.value.username,
-      email: newUser.value.email,
-      password: newUser.value.password,
-      role: newUser.value.role,
-    });
-    newUser.value = { username: "", email: "", password: "", role: "user" };
-    await load();
-    toast.success(t("toast.userCreated"));
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : t("toast.createFailed");
-    err.value = msg;
-    toast.error(msg);
-  }
-}
-
-async function createInvite() {
-  err.value = "";
-  try {
-    await postJson("/api/admin/invites", {
-      role: newInvite.value.role,
-      ttl_hours: newInvite.value.ttl_hours,
-    });
-    await load();
-    toast.success(t("toast.inviteCreated"));
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : t("toast.createFailed");
-    err.value = msg;
-    toast.error(msg);
-  }
-}
-
-async function toggleUserGroup(uid: string, gid: string, checked: boolean) {
-  const row = users.value.find((x) => x.id === uid);
-  if (!row) return;
-  let ids = [...(row.group_ids ?? [])];
-  if (checked) {
-    if (!ids.includes(gid)) ids.push(gid);
-  } else {
-    ids = ids.filter((x) => x !== gid);
-  }
-  err.value = "";
-  try {
-    await postJson("/api/admin/users/" + uid + "/groups", { group_ids: ids });
-    row.group_ids = ids;
-    toast.success(t("toast.userGroupsUpdated"));
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : t("toast.updateFailed");
-    err.value = msg;
-    toast.error(msg);
-    await load();
-  }
-}
-
-function userHasGroup(u: UserRow, gid: string): boolean {
-  return !!(u.group_ids && u.group_ids.includes(gid));
 }
 </script>
 
 <template>
-  <div class="w-full space-y-6">
-    <FxPageHeader :title="$t('adminUsers.pageTitle')">
-      <template #actions>
-        <FxButton variant="secondary" size="sm" icon-left="arrowDownTray" :href="'/admin/backup.zip'">{{ $t("common.downloadBackup") }}</FxButton>
-      </template>
-    </FxPageHeader>
-    <FxAlert v-if="err">{{ err }}</FxAlert>
-    <section class="rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-sm">
-      <h2 class="text-lg font-semibold text-zinc-900">{{ $t("adminUsers.createUserHeading") }}</h2>
-      <form class="mt-4 grid gap-3 sm:grid-cols-2" @submit.prevent="createUser">
-        <input v-model="newUser.username" class="fx-input" :placeholder="$t('auth.login.username')" required />
-        <input v-model="newUser.email" class="fx-input" type="email" :placeholder="$t('auth.register.email')" required />
-        <input
-          v-model="newUser.password"
-          class="fx-input"
-          type="password"
-          :placeholder="$t('adminUsers.passPlaceholder')"
-          required
-        />
-        <select v-model="newUser.role" class="fx-input">
-          <option value="user">{{ $t("role.member") }}</option>
-          <option value="admin">{{ $t("role.administrator") }}</option>
-        </select>
-        <button type="submit" class="fx-btn-primary sm:col-span-2">{{ $t("common.create") }}</button>
-      </form>
-    </section>
-    <section class="rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-sm">
-      <h2 class="text-lg font-semibold text-zinc-900">{{ $t("adminUsers.invitesHeading") }}</h2>
-      <form class="mt-4 flex flex-wrap items-end gap-3" @submit.prevent="createInvite">
-        <select v-model="newInvite.role" class="fx-input">
-          <option value="user">{{ $t("role.member") }}</option>
-          <option value="admin">{{ $t("role.administrator") }}</option>
-        </select>
-        <input v-model.number="newInvite.ttl_hours" type="number" min="1" class="fx-input w-32" />
-        <span class="text-sm text-zinc-500">{{ $t("adminUsers.inviteHoursLabel") }}</span>
-        <button type="submit" class="fx-btn-secondary text-sm">{{ $t("adminUsers.createInvite") }}</button>
-      </form>
-      <ul class="mt-4 divide-y divide-zinc-100">
-        <li v-for="inv in invites" :key="inv.ID" class="py-3 font-mono text-xs break-all">
-          <span class="font-sans text-sm text-zinc-700">{{
-            inv.Role === "admin" ? $t("role.administrator") : $t("role.member")
-          }}</span>
-          · {{ $t("common.expiresWord") }} {{ inv.ExpiresAt }}
-          <RouterLink v-if="!inv.UsedAt" class="ml-2 text-sky-700" :to="'/register?invite=' + encodeURIComponent(inv.Token)">{{
-            $t("common.openLink")
-          }}</RouterLink>
-        </li>
-      </ul>
-    </section>
-    <section class="rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-sm">
-      <h2 class="text-lg font-semibold text-zinc-900">{{ $t("adminUsers.usersHeading") }}</h2>
-      <p class="text-xs text-zinc-500">{{ $t("adminUsers.groupsHelp") }}</p>
-      <table class="mt-4 w-full text-left text-sm">
+  <div class="flex flex-col gap-5">
+    <div class="panel flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <p class="help">{{ $t("settings.members.help") }}</p>
+      <button type="button" class="btn pri" @click="inviteOpen = true">{{ $t("settings.members.invite") }}</button>
+    </div>
+    <p v-if="err" class="ferr" role="alert">{{ err }}</p>
+
+    <div v-if="loading" class="panel" aria-busy="true" :aria-label="$t('common.loadingAria')">
+      <div v-for="n in 3" :key="n" class="row"><span class="skel h-7 w-7 rounded-full" /><span class="skel h-3 w-1/3" /></div>
+    </div>
+    <div v-else class="panel overflow-x-auto">
+      <table class="tbl">
         <thead>
-          <tr class="border-b border-zinc-200 text-zinc-500">
-            <th class="py-2 pr-2">{{ $t("adminUsers.colUser") }}</th>
-            <th class="py-2 pr-2">{{ $t("adminUsers.colRole") }}</th>
-            <th class="py-2 pr-2">{{ $t("adminUsers.colActive") }}</th>
-            <th class="py-2 pr-2 min-w-[12rem]">{{ $t("adminUsers.colGroups") }}</th>
+          <tr>
+            <th scope="col">{{ $t("settings.members.colName") }}</th>
+            <th scope="col">{{ $t("settings.members.colGroup") }}</th>
+            <th scope="col">{{ $t("settings.members.colStatus") }}</th>
+            <th scope="col"><span class="sr-only">{{ $t("settings.members.colActions") }}</span></th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="u in users" :key="u.id" class="border-b border-zinc-100 align-top">
-            <td class="py-2 pr-2">
-              <div class="font-medium">{{ u.username }}</div>
-              <div class="text-xs text-zinc-500">{{ u.email }}</div>
+          <tr v-for="u in users" :key="u.id">
+            <td>
+              <span class="flex items-center gap-2.5 font-semibold" :class="{ 'text-muted': !u.is_active }">
+                <span class="av" :class="colorClass(u.id)" style="width: 28px; height: 28px; font-size: 12px">{{ usernameInitial(u.username) }}</span>
+                <span class="min-w-0"><span class="block truncate">{{ u.username }}</span><span class="mut block truncate text-[13px] font-normal">{{ u.email }}</span></span>
+              </span>
             </td>
-            <td class="py-2 pr-2">
-              <select :value="u.role" class="fx-input py-1 text-xs" @change="setRole(u.id, ($event.target as HTMLSelectElement).value)">
-                <option value="user">{{ $t("role.member") }}</option>
-                <option value="admin">{{ $t("role.administrator") }}</option>
-              </select>
+            <td>
+              <span v-if="u.role === 'admin'" class="lbl c4">{{ $t("settings.members.admin") }}</span>
+              <span v-else class="flex flex-wrap gap-1.5">
+                <span v-for="g in groupsOf(u)" :key="g.id" class="lbl" :class="colorClass(g.id)">{{ g.name }}</span>
+                <span v-if="!groupsOf(u).length" class="mut">{{ $t("common.emDash") }}</span>
+              </span>
             </td>
-            <td class="py-2 pr-2">
-              <FxToggle
-                :model-value="u.is_active"
-                :aria-label="u.is_active ? $t('common.active') : $t('common.inactive')"
-                @update:model-value="setActive(u.id, $event)"
-              />
+            <td :class="{ mut: !u.is_active }">{{ u.is_active ? $t("common.active") : $t("common.inactive") }}</td>
+            <td class="text-right"><button type="button" class="btn sm" @click="editMember(u)">{{ $t("common.edit") }}</button></td>
+          </tr>
+          <tr v-for="i in openInvites" :key="i.ID">
+            <td>
+              <span class="flex items-center gap-2.5 font-semibold text-muted">
+                <span class="av" style="width: 28px; height: 28px; font-size: 12px; background: var(--sunken); color: var(--muted)">?</span>
+                {{ $t("settings.members.inviteRow", { role: i.Role === "admin" ? $t("role.administrator") : $t("role.member") }) }}
+              </span>
             </td>
-            <td class="py-2 pr-2">
-              <div v-if="u.role === 'admin'" class="text-xs text-zinc-400">{{ $t("adminUsers.groupsAdminSkip") }}</div>
-              <ul v-else class="flex flex-col gap-1.5">
-                <li v-for="g in groupOptions" :key="u.id + '-' + g.id" class="flex items-center gap-2">
-                  <input
-                    :id="'ug-' + u.id + '-' + g.id"
-                    type="checkbox"
-                    class="size-3.5 rounded border-zinc-300"
-                    :checked="userHasGroup(u, g.id)"
-                    @change="toggleUserGroup(u.id, g.id, ($event.target as HTMLInputElement).checked)"
-                  />
-                  <label :for="'ug-' + u.id + '-' + g.id" class="text-xs text-zinc-700">{{ g.name }}</label>
-                </li>
-              </ul>
+            <td><span v-if="i.Role === 'admin'" class="lbl c4">{{ $t("settings.members.admin") }}</span></td>
+            <td class="mut">{{ $t("settings.members.inviteOpen") }}</td>
+            <td class="text-right">
+              <span class="inline-flex gap-2">
+                <button type="button" class="btn sm" @click="copyInvite(i)">{{ $t("settings.members.copyLink") }}</button>
+                <button type="button" class="btn sm ghost" @click="revoke(i)">{{ $t("settings.members.revoke") }}</button>
+              </span>
             </td>
           </tr>
         </tbody>
       </table>
-    </section>
+    </div>
+
+    <div v-if="!loading" class="panel">
+      <div v-for="g in groups" :key="g.id" class="line">
+        <span class="lbl" :class="colorClass(g.id)">{{ g.name }}</span>
+        <span class="mut flex-1">{{ groupDesc(g) }}</span>
+        <button type="button" class="btn sm" @click="openGroup(g.id)">{{ $t("settings.members.rights") }}</button>
+      </div>
+      <div class="line">
+        <button type="button" class="btn sm" style="border-style: dashed; box-shadow: none" @click="openGroup('')">{{ $t("settings.members.newGroup") }}</button>
+      </div>
+    </div>
+
+    <InviteDialog v-model="inviteOpen" :groups="groups" @changed="load" />
+    <MemberDialog v-model="memberOpen" :user="memberUser" :groups="groups" @saved="load" />
+    <GroupDialog v-model="groupOpen" :group-id="groupId" :users="users" @saved="load" />
   </div>
 </template>

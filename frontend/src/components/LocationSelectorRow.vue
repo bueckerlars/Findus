@@ -1,74 +1,43 @@
 <script setup lang="ts">
-import { computed } from "vue";
-import FxSvg from "./FxSvg.vue";
-import FxToggle from "./primitives/FxToggle.vue";
-import LocationSelectorRow from "./LocationSelectorRow.vue";
-
-export type LocationTreeNode = { ID: string; Name: string; children: LocationTreeNode[] };
-
-const props = defineProps<{
-  node: LocationTreeNode;
-  selected: Set<string>;
-  expanded: Set<string>;
+// One row of the location tree on the tools page (Tools.dc.html). The parent flattens the tree.
+defineProps<{
+  name: string;
+  depth: number;
+  checked: boolean;
+  /** Not selected itself, but some descendant is. */
+  mixed: boolean;
+  /** Number of descendants. */
+  kids: number;
+  /** Selected descendants, shown on mixed rows. */
+  pickedKids: number;
+  /** Offer "+ mit Unterorten" (unchecked node that has descendants). */
+  offerWithKids: boolean;
 }>();
-
-const emit = defineEmits<{
-  (e: "toggle-select", id: string): void;
-  (e: "toggle-expand", id: string): void;
-}>();
-
-const hasKids = computed(() => props.node.children.length > 0);
-const isOpen = computed(() => props.expanded.has(props.node.ID));
-const isChecked = computed(() => props.selected.has(props.node.ID));
+defineEmits<{ toggle: []; withKids: [] }>();
 </script>
 
 <template>
-  <li class="relative list-none">
-    <label
-      class="flex min-h-[3.25rem] cursor-pointer items-center gap-1.5 px-3 py-2.5 transition-colors sm:gap-2 sm:px-4 sm:py-3"
-      :class="hasKids ? 'hover:bg-zinc-50/90' : 'hover:bg-zinc-50/80'"
-    >
-      <!-- expand / collapse chevron -->
-      <button
-        v-if="hasKids"
-        type="button"
-        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-zinc-500 outline-offset-2 transition hover:bg-zinc-100 hover:text-zinc-800 focus-visible:outline focus-visible:ring-2 focus-visible:ring-sky-300/50"
-        :aria-expanded="isOpen ? 'true' : 'false'"
-        @click.prevent="emit('toggle-expand', node.ID)"
-      >
-        <FxSvg
-          name="chevronRight"
-          class="h-4 w-4 shrink-0 text-current transition-transform duration-200 ease-out motion-reduce:transition-none"
-          :class="isOpen ? 'rotate-90' : ''"
-        />
-      </button>
-      <span v-else class="h-9 w-9 shrink-0" aria-hidden="true" />
-
-      <!-- location name -->
-      <span class="min-w-0 flex-1 truncate text-[15px] font-medium text-zinc-900">
-        {{ node.Name }}
-      </span>
-
-      <!-- toggle -->
-      <span @click.stop>
-        <FxToggle :model-value="isChecked" :aria-label="node.Name" @update:model-value="emit('toggle-select', node.ID)" />
-      </span>
-    </label>
-
-    <ul
-      v-if="hasKids && isOpen"
-      class="divide-y divide-zinc-100/90 border-t border-zinc-100 bg-zinc-50/50"
-      role="group"
-    >
-      <LocationSelectorRow
-        v-for="child in node.children"
-        :key="child.ID"
-        :node="child"
-        :selected="selected"
-        :expanded="expanded"
-        @toggle-select="(id) => emit('toggle-select', id)"
-        @toggle-expand="(id) => emit('toggle-expand', id)"
-      />
-    </ul>
-  </li>
+  <div role="treeitem" :aria-level="depth + 1" :aria-checked="mixed ? 'mixed' : checked" class="tr" :style="{ paddingLeft: 8 + depth * 28 + 'px' }" :class="{ sel: checked && depth > 0 }">
+    <input
+      type="checkbox"
+      class="cb"
+      :checked="checked"
+      :indeterminate.prop="mixed"
+      :aria-label="mixed ? $t('tools.partialAria', { name }) : name"
+      @change="$emit('toggle')"
+    />
+    <span :style="{ fontWeight: mixed || checked ? 600 : 400 }">{{ name }}</span>
+    <span v-if="mixed" class="lbl c4" style="height: 22px; font-size: 12px">{{ $t("tools.partial") }}</span>
+    <span v-else-if="checked && kids" class="mut" style="font-size: 13px">{{ $t("tools.withKids", { n: kids }, kids) }}</span>
+    <button v-if="offerWithKids" type="button" class="btn ghost sm" style="margin-left: auto; height: 28px" @click="$emit('withKids')">{{ $t("tools.plusWithKids") }}</button>
+    <span v-else-if="mixed" class="n">{{ $t("tools.pickedOf", { n: pickedKids, total: kids }) }}</span>
+    <span v-else-if="kids" class="n">{{ $t("tools.kidsCount", { n: kids }, kids) }}</span>
+  </div>
 </template>
+
+<style scoped>
+.tr { display: flex; align-items: center; gap: 10px; min-height: 36px; padding-right: 8px; border-radius: 8px; font-size: 14px; }
+.tr:hover { background: var(--surface-2); }
+.tr.sel { background: var(--accent-soft); }
+.n { margin-left: auto; font-size: 13px; color: var(--muted); }
+</style>

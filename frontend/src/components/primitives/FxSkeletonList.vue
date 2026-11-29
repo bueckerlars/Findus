@@ -11,14 +11,14 @@ withDefaults(
 </script>
 
 <template>
-  <ul class="divide-y divide-zinc-100" role="list" :aria-busy="true" :aria-label="ariaLabel">
-    <li v-for="n in rows" :key="n" class="flex items-center gap-3 px-4 py-3 sm:px-5">
-      <FxSkeleton shape="circle" width="1.75rem" height="1.75rem" />
-      <span class="flex min-w-0 flex-1 flex-col gap-1.5">
-        <FxSkeleton width="55%" height="0.75rem" />
-        <FxSkeleton width="35%" height="0.625rem" />
+  <!-- Loading rows per docs/redesign/artboards/Feedback.dc.html -->
+  <ul class="m-0 list-none p-0" role="list" :aria-busy="true" :aria-label="ariaLabel">
+    <li v-for="n in rows" :key="n" class="row">
+      <FxSkeleton width="48px" height="48px" class="!rounded-[10px]" />
+      <span class="flex min-w-0 flex-1 flex-col gap-2">
+        <FxSkeleton :width="n % 2 ? '60%' : '48%'" height="12px" />
+        <FxSkeleton :width="n % 2 ? '40%' : '32%'" height="10px" />
       </span>
-      <FxSkeleton width="3rem" height="0.625rem" />
     </li>
   </ul>
 </template>
