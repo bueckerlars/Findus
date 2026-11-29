@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"math"
@@ -279,6 +280,52 @@ func (s *Server) APIAdminLabelsGenerate(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	s.writePDFResponse(w, out.Filename, out.PDF)
+}
+
+type apiAdminItemLabel struct {
+	Text string `json:"text"`
+	QR   string `json:"qr"`
+}
+
+// APIAdminLabelsItems returns the same pre-print labels as the PDF, for printing in the browser.
+func (s *Server) APIAdminLabelsItems(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	var req struct {
+		From int64 `json:"from"`
+		To   int64 `json:"to"`
+	}
+	if err := readJSON(r, &req); err != nil {
+		s.writeJSONError(w, http.StatusBadRequest, "invalid json")
+		return
+	}
+	pol, err := s.Inventory.GetItemIDPolicy(ctx)
+	if err != nil {
+		s.writeJSONError(w, http.StatusInternalServerError, "server error")
+		return
+	}
+	gen := service.LabelPDFGenerator{
+		QR:           s.QR,
+		MaxBatch:     service.DefaultLabelBatchLimit,
+		Reservations: s.ItemQRTokens,
+	}
+	reserved, err := gen.Reserve(ctx, req.From, req.To, pol)
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	labels := make([]apiAdminItemLabel, 0, len(reserved))
+	for _, label := range reserved {
+		png, err := s.QR.ModulePNG(label.Token)
+		if err != nil {
+			s.writeJSONError(w, http.StatusInternalServerError, "server error")
+			return
+		}
+		labels = append(labels, apiAdminItemLabel{
+			Text: label.ItemID,
+			QR:   "data:image/png;base64," + base64.StdEncoding.EncodeToString(png),
+		})
+	}
+	s.writeJSON(w, http.StatusOK, map[string]any{"labels": labels})
 }
 
 type apiAdminLocationLabelGenerateReq struct {

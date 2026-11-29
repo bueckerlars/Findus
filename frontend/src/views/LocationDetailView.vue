@@ -238,6 +238,7 @@ async function del() {
           <FxQrMenuButton
             :png-url="'/locations/' + loc.ID + '/qr.png'"
             :download-name="loc.Name"
+            :label-title="loc.Name"
             :hint="$t('locationDetail.qrHint')"
           />
           <template v-if="canManageLocations">

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
-import { api, csrfToken } from "../api";
+import { api, csrfToken, postJson } from "../api";
 import { useI18n } from "vue-i18n";
 import { toast } from "../composables/useToast";
 import FxAlert from "../components/primitives/FxAlert.vue";
 import FxPageHeader from "../components/primitives/FxPageHeader.vue";
 import FxToggle from "../components/primitives/FxToggle.vue";
 import LocationSelectorRow from "../components/LocationSelectorRow.vue";
+import NiimbotPrintModal from "../components/NiimbotPrintModal.vue";
+import type { NiimbotLabel } from "../utils/niimbot";
 
 const { t } = useI18n();
 
@@ -241,6 +243,36 @@ function downloadLocations() {
   triggerDownload(locPdfUrl.value, locFilename.value);
 }
 
+// --- NIIMBOT batch printing ---
+const niimbotLoad = ref<(() => Promise<NiimbotLabel[]>) | null>(null);
+
+function printItemsNiimbot() {
+  const msg = validateRange();
+  itemErr.value = msg;
+  if (msg) {
+    toast.error(msg);
+    return;
+  }
+  const range = { from: from.value, to: to.value };
+  niimbotLoad.value = async () => {
+    const data = await postJson<{ labels: { text: string; qr: string }[] }>("/api/admin/labels/items", range);
+    return data.labels.map((l) => ({ qrUrl: l.qr, title: l.text }));
+  };
+}
+
+function printLocationsNiimbot() {
+  // Tree order, so the labels come out the way the list reads.
+  const picked: NiimbotLabel[] = [];
+  const walk = (nodes: LocationTreeNode[]) => {
+    for (const n of nodes) {
+      if (locSelected.value.has(n.ID)) picked.push({ qrUrl: `/locations/${n.ID}/qr.png?px=1`, title: n.Name });
+      walk(n.children);
+    }
+  };
+  walk(locTree.value);
+  niimbotLoad.value = async () => picked;
+}
+
 function triggerDownload(url: string, name: string) {
   const a = document.createElement("a");
   a.href = url;
@@ -300,6 +332,9 @@ function triggerDownload(url: string, name: string) {
         <button type="button" class="fx-btn-primary text-sm" :disabled="itemLoading || !canGenerateItems || !sheetValid" @click="generateItems">
           {{ itemLoading ? $t("adminLabelGenerator.generating") : $t("adminLabelGenerator.generate") }}
         </button>
+        <button type="button" class="fx-btn-secondary text-sm" :disabled="!canGenerateItems" @click="printItemsNiimbot">
+          {{ $t("niimbot.printButton") }}
+        </button>
         <button type="button" class="fx-btn-secondary text-sm" :disabled="!itemPdfUrl" @click="downloadItems">
           {{ $t("adminLabelGenerator.download") }}
         </button>
@@ -345,6 +380,9 @@ function triggerDownload(url: string, name: string) {
         <button type="button" class="fx-btn-primary text-sm" :disabled="locGenLoading || !canGenerateLocs || !sheetValid" @click="generateLocations">
           {{ locGenLoading ? $t("adminLabelGenerator.generating") : $t("adminLocationLabelGenerator.generate") }}
         </button>
+        <button type="button" class="fx-btn-secondary text-sm" :disabled="!canGenerateLocs" @click="printLocationsNiimbot">
+          {{ $t("niimbot.printButton") }}
+        </button>
         <button type="button" class="fx-btn-secondary text-sm" :disabled="!locPdfUrl" @click="downloadLocations">
           {{ $t("adminLabelGenerator.download") }}
         </button>
@@ -354,5 +392,7 @@ function triggerDownload(url: string, name: string) {
       <p class="mb-2 text-sm text-zinc-600">{{ locFilename }}</p>
       <iframe :src="locPdfUrl" class="h-[72vh] w-full rounded-lg border border-zinc-200" />
     </section>
+
+    <NiimbotPrintModal v-if="niimbotLoad" :load="niimbotLoad" @close="niimbotLoad = null" />
   </div>
 </template>

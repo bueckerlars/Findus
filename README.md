@@ -37,6 +37,7 @@ Scan a QR code on any box and land directly on its page. No SaaS, no subscriptio
 - **Item templates** — Pre-defined field sets (electronics, clothing, tools…) so you only fill in what matters for each category.
 - **Photos** — Attach images to locations and items; Findus auto-converts and compresses to WebP.
 - **QR codes** — Every location and item gets a scannable code. Scanning redirects straight to its page using your configured base URL.
+- **Label printing** — A4 sticker sheets as PDF, or directly on a NIIMBOT label printer from the browser (Bluetooth or USB; Chrome or Edge, over HTTPS or localhost).
 - **Full-text search** — Find anything by name, description, or custom field value (FTS5-powered, with a LIKE fallback).
 - **AI access via MCP** — Connect an LLM agent to search and manage your inventory, with per-user permission toggles ([setup](docs/mcp.md)).
 - **Command palette** — Keyboard-driven search overlay for quick navigation.

@@ -91,8 +91,9 @@ All routes below require a valid session cookie. The Vue app calls these with `f
 |---|---|---|
 | `GET` | `/q/{token}` | Resolve a QR token — redirects to the matching location or item page; for a printed item label without an item, to `/items/new?qr={token}` to create it |
 | `GET` | `/items/{id}/photo` | Item photo (WebP image) |
-| `GET` | `/items/{id}/qr.png` | Item QR code as PNG |
-| `GET` | `/locations/{id}/qr.png` | Location QR code as PNG |
+| `GET` | `/items/{id}/qr.png` | Item QR code as PNG; `?px=1` gives one pixel per module (label printers) |
+| `GET` | `/locations/{id}/qr.png` | Location QR code as PNG; same `?px=1` option |
+| `POST` | `/api/admin/labels/items` | Pre-print item labels `{from, to}` for NIIMBOT batch printing; reserves the same QR tokens as the PDF — **admin only** |
 | `GET` | `/profile/photo` | Current user's avatar |
 
 ---

@@ -59,6 +59,7 @@ function onExpandClick() {
         <FxQrMenuButton
           :png-url="'/locations/' + node.ID + '/qr.png'"
           :download-name="node.Name"
+          :label-title="node.Name"
           :hint="t('locationDetail.qrHint')"
         />
         <RouterLink

@@ -196,7 +196,7 @@ func (s *Server) LocationQR(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	png, err := s.QR.PNG(loc.QRToken)
+	png, err := s.qrPNG(r, loc.QRToken)
 	if err != nil {
 		http.Error(w, "qr", http.StatusInternalServerError)
 		return
@@ -401,6 +401,14 @@ func serveImage(w http.ResponseWriter, r *http.Request, path, contentType string
 	http.ServeContent(w, r, "", st.ModTime(), f)
 }
 
+// qrPNG honours ?px=1, the one-pixel-per-module variant used for label printers.
+func (s *Server) qrPNG(r *http.Request, token string) ([]byte, error) {
+	if r.URL.Query().Get("px") == "1" {
+		return s.QR.ModulePNG(token)
+	}
+	return s.QR.PNG(token)
+}
+
 func (s *Server) ItemQR(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := r.PathValue("id")
@@ -409,7 +417,7 @@ func (s *Server) ItemQR(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	png, err := s.QR.PNG(it.QRToken)
+	png, err := s.qrPNG(r, it.QRToken)
 	if err != nil {
 		http.Error(w, "qr", http.StatusInternalServerError)
 		return
