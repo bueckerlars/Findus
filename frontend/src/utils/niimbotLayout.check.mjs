@@ -1,6 +1,6 @@
 // Self-check, no test runner needed: node src/utils/niimbotLayout.check.mjs (Node 22.18+)
 import assert from "node:assert/strict";
-import { labelBoxes, labelDots, toBlackWhite } from "./niimbotLayout.ts";
+import { defaultLabelSize, labelBoxes, labelDots, toBlackWhite } from "./niimbotLayout.ts";
 
 // B1, 50 x 30 mm: the 400 dot width is capped to the 384 dot printhead.
 assert.deepEqual(labelDots(50, 30, 203, "top", 384), { width: 384, height: 240 });
@@ -20,4 +20,7 @@ assert.equal(labelBoxes(320, 32, 41), null);
 const px = new Uint8ClampedArray([254, 255, 253, 254, 2, 1, 0, 255]);
 toBlackWhite(px);
 assert.deepEqual([...px], [255, 255, 255, 255, 0, 0, 0, 255]);
+assert.deepEqual(defaultLabelSize("D110_M"), { widthMm: 40, heightMm: 12 });
+assert.deepEqual(defaultLabelSize("B1"), { widthMm: 50, heightMm: 30 });
+assert.equal(defaultLabelSize("Z401"), undefined);
 console.log("niimbotLayout ok");
