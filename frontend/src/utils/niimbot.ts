@@ -11,7 +11,7 @@ export const niimbotSupport = {
   serial: "serial" in navigator,
 };
 
-type Printer = { name: string; dpi: number; direction: PrintDirection; headDots: number; densityMin: number; densityMax: number; densityDefault: number };
+type Printer = { name: string; model: string; dpi: number; direction: PrintDirection; headDots: number; densityMin: number; densityMax: number; densityDefault: number };
 
 // Module state, so the connection survives closing the dialog and moving between pages.
 let client: NiimbotAbstractClient | null = null;
@@ -38,6 +38,7 @@ export async function connectNiimbot(transport: NiimbotTransport) {
   client = next;
   niimbotPrinter.value = {
     name: info.deviceName || String(meta.model),
+    model: meta.model,
     dpi: meta.dpi,
     direction: meta.printDirection,
     headDots: next.getPrinterInfo().printheadWidth || meta.printheadPixels,

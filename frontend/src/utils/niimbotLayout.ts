@@ -45,3 +45,17 @@ export function toBlackWhite(d: Uint8ClampedArray) {
     d[i + 3] = 255;
   }
 }
+
+// Label each model usually ships with, as it is read. The printer does not report the size of its roll, and
+// NIIMBOT publishes no list: D110_M is verified on hardware, the rest comes from retailer listings.
+const DEFAULT_LABELS: [widthMm: number, heightMm: number, models: string[]][] = [
+  [40, 12, ["D11", "D11S", "D11_H", "D11_PRO", "D101", "D110_M"]],
+  [30, 15, ["D110"]],
+  [50, 30, ["B1", "B1_PRO", "B1_SE", "B21", "B21S", "B21S_C2B", "B21_C2B", "B21_L2B", "B21_PRO", "K3", "K3_W", "M2_H"]],
+];
+
+/** `model` is the library's model name; undefined if no default is known for it. */
+export function defaultLabelSize(model: string) {
+  const hit = DEFAULT_LABELS.find(([, , models]) => models.includes(model));
+  return hit && { widthMm: hit[0], heightMm: hit[1] };
+}
