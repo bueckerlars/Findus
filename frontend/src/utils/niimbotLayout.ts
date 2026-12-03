@@ -37,3 +37,11 @@ export function labelBoxes(width: number, height: number, modules: number) {
     : { x: pad, y: side + pad, w: width - 2 * pad, h: height - side - 2 * pad };
   return { qr, text };
 }
+
+/** Snaps RGBA pixels to opaque pure black or white, in place. */
+export function toBlackWhite(d: Uint8ClampedArray) {
+  for (let i = 0; i < d.length; i += 4) {
+    d[i] = d[i + 1] = d[i + 2] = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114 < 128 ? 0 : 255;
+    d[i + 3] = 255;
+  }
+}

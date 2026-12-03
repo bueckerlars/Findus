@@ -241,7 +241,7 @@ function onMoved(p: { locationName: string; moved: number }) {
 }
 const printLoad = ref<(() => Promise<NiimbotLabel[]>) | null>(null);
 function printIds(entries: { id: string; name: string }[]) {
-  printLoad.value = async () => entries.map((e) => ({ qrUrl: `/items/${e.id}/qr.png`, title: e.name, subtitle: e.id }));
+  printLoad.value = async () => entries.map((e) => ({ qrUrl: `/items/${e.id}/qr.png?px=1`, title: e.name, subtitle: e.id }));
 }
 
 // ---- display helpers ----
