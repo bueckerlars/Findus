@@ -1,7 +1,7 @@
 // Prints labels on NIIMBOT printers straight from the browser (Web Bluetooth or Web Serial).
 import { shallowRef } from "vue";
 import type { NiimbotAbstractClient } from "@mmote/niimbluelib";
-import { labelBoxes, labelDots, type PrintDirection } from "./niimbotLayout";
+import { labelBoxes, labelDots, toBlackWhite, type PrintDirection } from "./niimbotLayout";
 
 export type NiimbotLabel = { qrUrl: string; title: string; subtitle?: string };
 export type NiimbotTransport = "bluetooth" | "serial";
@@ -138,13 +138,9 @@ export async function renderNiimbotLabel(label: NiimbotLabel, widthMm: number, h
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(qr, boxes.qr.x, boxes.qr.y, boxes.qr.side, boxes.qr.side);
 
-  // The encoder prints every non-white pixel black, so antialiased edges must be thresholded first.
+  // So the preview shows what will be printed.
   const image = ctx.getImageData(0, 0, width, height);
-  const d = image.data;
-  for (let i = 0; i < d.length; i += 4) {
-    const v = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114 < 128 ? 0 : 255;
-    d[i] = d[i + 1] = d[i + 2] = v;
-  }
+  toBlackWhite(image.data);
   ctx.putImageData(image, 0, 0);
   return canvas;
 }
@@ -170,7 +166,13 @@ export async function printNiimbotLabels(
     for (const [i, label] of labels.entries()) {
       if (options.cancelled()) return;
       const canvas = await renderNiimbotLabel(label, options.widthMm, options.heightMm);
-      await task.printPage(lib.ImageEncoder.encodeCanvas(canvas, lib.PageColorType.SingleColor, printer.direction), 1);
+      // The encoder prints every non-white pixel black, and some browsers add noise to each canvas readback
+      // (fingerprinting protection): threshold the very pixels it gets, not a canvas it reads again.
+      const image = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+      toBlackWhite(image.data);
+      // encodeCanvas only uses these members; this hands it the thresholded pixels without another readback.
+      const source = { width: canvas.width, height: canvas.height, getContext: () => ({ getImageData: () => image }) };
+      await task.printPage(lib.ImageEncoder.encodeCanvas(source as unknown as HTMLCanvasElement, lib.PageColorType.SingleColor, printer.direction), 1);
       await task.waitForPageFinished();
       options.onPage(i + 1);
     }
