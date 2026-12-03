@@ -2,6 +2,7 @@
 import { computed, reactive, ref, watch, type Ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { niimbotPrinter, renderNiimbotLabel, type NiimbotLabel } from "../../utils/niimbot";
+import { defaultLabelSize } from "../../utils/niimbotLayout";
 
 export const niimbotSettings = reactive({ widthMm: 50, heightMm: 30, density: 3 });
 export const niimbotSizeValid = computed(() =>
@@ -23,6 +24,25 @@ watch(niimbotSettings, () => {
     localStorage.setItem(storageKey, JSON.stringify(niimbotSettings));
   } catch {
     /* storage unavailable: settings just are not remembered */
+  }
+});
+
+// Preset the label size when a different model connects; a size changed by hand stays for the same model.
+const modelKey = "findus.niimbot.model";
+let lastModel = "";
+try {
+  lastModel = localStorage.getItem(modelKey) ?? "";
+} catch {
+  /* storage unavailable: preset once per page load */
+}
+watch(niimbotPrinter, (printer) => {
+  if (!printer || printer.model === lastModel) return;
+  lastModel = printer.model;
+  Object.assign(niimbotSettings, defaultLabelSize(printer.model));
+  try {
+    localStorage.setItem(modelKey, lastModel);
+  } catch {
+    /* storage unavailable */
   }
 });
 
